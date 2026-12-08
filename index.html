@@ -4791,8 +4791,18 @@ chooseComposer("Erik Satie");
     playSource = false;
 
   const originalStop = stop;
+  // 移調（つくる のキー）は原曲の再生にも効かせる。同じ楽譜と移調なら同じ配列を返す（毎コマ呼ばれるため）
+  let keyedSrc = null, keyedFor = null, keyedBy = 0;
+  function keyedOriginal() {
+    if (!transpose) return original.parts;
+    if (keyedFor !== original.parts || keyedBy !== transpose) {
+      keyedFor = original.parts; keyedBy = transpose;
+      keyedSrc = original.parts.map((p) => ({ ...p, notes: p.notes.map((n) => ({ ...n, m: Math.max(0, Math.min(127, n.m + transpose)) })) }));
+    }
+    return keyedSrc;
+  }
   function getParts() {
-    return activeParts(playSource ? original.parts : transformed());
+    return activeParts(playSource ? keyedOriginal() : transformed());
   }
   function beatEnd() {
     return scoreBeats(getParts());
@@ -5007,7 +5017,9 @@ chooseComposer("Erik Satie");
     const pick = (a) => a[Math.floor(rng() * a.length)];
     let acc, reg, key, inv, sig, tries = 0;
     do {
-      acc = pick(ARR_ACC); reg = pick(ARR_REG); key = pick(ARR_KEY); inv = rng() < 0.12;
+      // 編曲の司令塔（src/director.js）で選んだものだけから選ぶ。何も選ばれていない組は「そのまま」
+      const A = window.arrAllow || {}, only = (arr, k) => { const s = A[k]; if (!s) return arr; const o = arr.filter((x) => s.includes(x[0])); return o.length ? o : arr.filter((x) => x[0] === "keep" || x[0] === "none" || x[0] === 0); };
+      acc = pick(only(ARR_ACC, "acc")); reg = pick(only(ARR_REG, "reg")); key = pick(only(ARR_KEY, "key")); inv = rng() < (A.inv ?? 0.12);
       sig = acc[0] + reg[0] + key[0] + inv;
     } while ((sig === L.arrSig || (acc[0] === "keep" && reg[0] === "none" && !key[0] && !inv)) && ++tries < 20);
     L.arrSig = sig;
@@ -5062,6 +5074,8 @@ chooseComposer("Erik Satie");
     if (!L.ps0) { L.ps0 = L.ps; L.roles0 = voiceRoles(L.ps.flatMap((p) => p.notes)); L.arrN = 0; }
     const r = arrangeParts(L, ++L.arrN);
     L.ps = r.parts;
+    L.arrLabel = r.label;
+    window.dispatchEvent(new CustomEvent("arrangement", { detail: { label: r.label, n: L.arrN, at } }));
     const req = L.request, msg = "編曲 · " + r.label + " · 再生中";
     setTimeout(() => { if (live === L && L.request === req) { const el = document.getElementById("playStatus"); if (el) el.textContent = msg; } }, Math.max(0, (at - L.c.currentTime) * 1000));
   }
@@ -5086,7 +5100,8 @@ chooseComposer("Erik Satie");
     playingWarp = perf;
     let next = 0, droneDone = false;
     // Drone runs with the transport; its bus gain (0 = silent) follows the drone level live.
-    const droneFeed = continuing ? null : streamDrone(c, L.ps.flatMap((p) => p.notes), spaceSettings.droneMode, at, beatDur, liveDroneBus, oscillators, fromBeat, L.end, perf?.warp);
+    const refeed = L.refeedDrone; L.refeedDrone = false;
+    const droneFeed = continuing && !refeed ? null : streamDrone(c, L.ps.flatMap((p) => p.notes), spaceSettings.droneMode, at, beatDur, liveDroneBus, oscillators, fromBeat, L.end, perf?.warp);
     if (!droneFeed) droneDone = true;
     // 再生の予定（テストと画面の確認用）：全体の音数と、これまでに予約した数
     window.lastPlayPlan = { total: events.length, scheduled: () => next, pitches: events.map((e) => e.m), events: () => events.map((e) => [e.m, e.at, e.dur]) };
@@ -5106,7 +5121,8 @@ chooseComposer("Erik Satie");
           // くり返し：区間の終わりの時刻から、頭（区間の始まり）を続けて予約する
           if (horizon >= segEnd - 0.05) {
             const at2 = Math.max(segEnd, c.currentTime + 0.02);
-            if (!L.excerpt && window.playArrange.on) nextArrangement(L, at2); // 曲全体の時は、次の周を編曲にする
+            L.lap = (L.lap || 0) + 1;
+            if (!L.excerpt && window.playArrange.on && !window.playArrange.hold && L.lap % (window.playArrange.every || 1) === 0) nextArrangement(L, at2); // 曲全体の時は、次の周を編曲にする（司令塔の「固定」「N周ごと」に従う）
             startSegment(L.loopFrom, at2); return;
           }
         } else {
@@ -5152,14 +5168,41 @@ chooseComposer("Erik Satie");
       (excerpt?.label ?? (isSource ? "原曲" : "変形版")) + " · 再生中";
   };
   // 設定を変えた時：止めずに、今の拍から新しい設定で続きを組み直す
-  window.liveRetime = () => {
+  // mut(live)：今の拍を測った後、組み直す前に呼ぶ（テンポ・移調・変形を止めずに切り替える）。
+  // opts.drone：ドローンも新しい設定で鳴らし直す（今鳴っているドローンは短く消す）
+  window.liveRetime = (mut, opts = {}) => {
     if (!playing || !live || !ctxAudio) return false;
     const b = window.transportBeat();
     if (b == null) return false;
-    softCut(ctxAudio, true);
+    if (mut) mut(live);
+    softCut(ctxAudio, !opts.drone);
+    if (opts.drone) {
+      const now = ctxAudio.currentTime;
+      for (const o of oscillators) if (o.__drone && o.__end > now) { try { o.stop(now + 0.12); } catch {} }
+      live.refeedDrone = true;
+    }
     startSegment(Math.min(b, live.end - 0.02), ctxAudio.currentTime + 0.04, true);
     return true;
   };
+  // 編曲の司令塔：いま鳴っている周を、次の編曲／原曲に（止めずに今の拍から）
+  window.arrangeNow = (mode) => {
+    if (!playing || !live || live.excerpt) return false;
+    return window.liveRetime((L) => {
+      if (mode === "original") {
+        if (L.ps0) L.ps = L.ps0;
+        L.arrLabel = "";
+        window.dispatchEvent(new CustomEvent("arrangement", { detail: { label: "", n: L.arrN || 0, at: ctxAudio.currentTime } }));
+      } else nextArrangement(L, ctxAudio.currentTime);
+    }, { drone: true });
+  };
+  window.liveArrangement = () => (live && !live.excerpt ? { label: live.arrLabel || "", n: live.arrN || 0, lap: live.lap || 0 } : null);
+  // 鳴らしている楽譜を今の設定で作り直す（変形・変奏を止めずに反映）。編曲の周は原曲から数え直す
+  window.liveRebuild = () => window.liveRetime((L) => {
+    if (L.excerpt) return;
+    playSource = L.isSource;
+    L.ps = getParts(); L.ps0 = null; L.end = scoreBeats(L.ps); L.arrLabel = "";
+    playingEnd = L.end;
+  }, { drone: true });
   stop = function () {
     originalStop();
     playing = false;
@@ -6024,7 +6067,7 @@ const T={"編曲":["Arrangement","Arreglo","Arranjo","Arrangement","Arrangement"
 "五度圏":["Circle of fifths","Círculo de quintas","Círculo das quintas","Quintenzirkel","Cycle des quintes","5도권","五度圈"],
 "弦の振動":["Vibrating strings","Cuerdas vibrantes","Cordas vibrando","Schwingende Saiten","Cordes vibrantes","현의 진동","琴弦振动"]};
 const L=["es","pt","de","fr","ko","zh"];
-Object.assign(T,{"聴く": ["Listen", "Escuchar", "Ouvir", "Hören", "Écouter", "듣기", "聆听"], "つくる": ["Create", "Crear", "Criar", "Gestalten", "Créer", "만들기", "创作"], "比べる": ["Compare", "Comparar", "Comparar", "Vergleichen", "Comparer", "비교", "比较"], "動画・共有": ["Video & share", "Vídeo y compartir", "Vídeo e partilha", "Video & Teilen", "Vidéo & partage", "영상·공유", "视频·分享"], "工房": ["Workshop", "Taller", "Oficina", "Werkstatt", "Atelier", "공방", "工坊"], "画面": ["Views", "Vistas", "Vistas", "Ansichten", "Vues", "화면", "视图"], "おまかせ": ["Surprise me", "Sorpréndeme", "Surpreenda-me", "Überrasch mich", "Surprends-moi", "랜덤 재생", "随机播放"], "弾き方・音律": ["Style & tuning", "Estilo y afinación", "Estilo e afinação", "Spielweise & Stimmung", "Jeu & tempérament", "연주법·음률", "演奏法·音律"], "楽譜と出典": ["Score & sources", "Partitura y fuentes", "Partitura e fontes", "Noten & Quellen", "Partition & sources", "악보와 출처", "乐谱与出处"], "クレジット・権利": ["Credits & rights","Créditos y derechos","Créditos e direitos","Credits & Rechte","Crédits & droits","크레딧·권리","致谢与权利"], "リール・ショートを作る": ["Make reels & shorts", "Crear reels y shorts", "Criar reels e shorts", "Reels & Shorts erstellen", "Créer reels et shorts", "릴스·쇼츠 만들기", "制作 Reels 与 Shorts"], "テンプレート": ["Template", "Plantilla", "Modelo", "Vorlage", "Modèle", "템플릿", "模板"], "投稿先": ["Post to", "Publicar en", "Publicar em", "Ziel", "Publier sur", "올릴 곳", "发布到"], "長さ": ["Length", "Duración", "Duração", "Länge", "Durée", "길이", "时长"], "15秒": ["15 s", "15 s", "15 s", "15 s", "15 s", "15초", "15秒"], "30秒": ["30 s", "30 s", "30 s", "30 s", "30 s", "30초", "30秒"], "45秒": ["45 s", "45 s", "45 s", "45 s", "45 s", "45초", "45秒"], "60秒": ["60 s", "60 s", "60 s", "60 s", "60 s", "60초", "60秒"], "Instagram リール": ["Instagram Reels", "Reels de Instagram", "Reels do Instagram", "Instagram Reels", "Reels Instagram", "인스타그램 릴스", "Instagram Reels"], "YouTube ショート": ["YouTube Shorts", "YouTube Shorts", "YouTube Shorts", "YouTube Shorts", "YouTube Shorts", "유튜브 쇼츠", "YouTube Shorts"], "曲の最初から録る": ["Record from the start of the piece", "Grabar desde el inicio", "Gravar desde o início", "Ab Anfang des Stücks aufnehmen", "Enregistrer depuis le début", "곡 처음부터 녹화", "从乐曲开头录制"], "最後にクレジットを映す": ["Show credits at the end", "Mostrar créditos al final", "Mostrar créditos no final", "Credits am Ende zeigen", "Afficher les crédits à la fin", "마지막에 크레딧 표시", "结尾显示致谢"], "光の点滅を抑える": ["Reduce flashing", "Reducir destellos", "Reduzir piscadas", "Blinken reduzieren", "Réduire les clignotements", "깜빡임 줄이기", "减少闪烁"], "● 録画する": ["● Record", "● Grabar", "● Gravar", "● Aufnehmen", "● Enregistrer", "● 녹화", "● 录制"], "■ 止めて書き出す": ["■ Stop & export", "■ Detener y exportar", "■ Parar e exportar", "■ Stoppen & exportieren", "■ Arrêter et exporter", "■ 멈추고 내보내기", "■ 停止并导出"], "▶ 音を鳴らしてプレビュー": ["▶ Play to preview", "▶ Reproducir para previsualizar", "▶ Tocar para pré-visualizar", "▶ Abspielen zur Vorschau", "▶ Lire pour prévisualiser", "▶ 소리 내서 미리보기", "▶ 播放以预览"], "■ 音を止める": ["■ Stop sound", "■ Detener sonido", "■ Parar som", "■ Ton stoppen", "■ Arrêter le son", "■ 소리 멈추기", "■ 停止声音"], "動画を保存": ["Save video", "Guardar vídeo", "Salvar vídeo", "Video speichern", "Enregistrer la vidéo", "동영상 저장", "保存视频"], "共有": ["Share", "Compartir", "Partilhar", "Teilen", "Partager", "공유", "分享"], "説明文をコピー": ["Copy caption", "Copiar descripción", "Copiar legenda", "Beschreibung kopieren", "Copier la légende", "설명 복사", "复制说明"], "できた動画": ["Your video", "Tu vídeo", "Seu vídeo", "Dein Video", "Votre vidéo", "완성된 동영상", "生成的视频"], "説明文（投稿用）": ["Caption (for posting)", "Descripción (para publicar)", "Legenda (para publicar)", "Beschreibung (zum Posten)", "Légende (pour publier)", "설명(게시용)", "说明（用于发布）"], "音の形": ["Sound shapes", "Formas del sonido", "Formas do som", "Klangformen", "Formes du son", "소리의 형태", "声音的形状"], "クラシック": ["Classical", "Clásica", "Clássica", "Klassik", "Classique", "클래식", "古典"], "生成アート": ["Generative art", "Arte generativo", "Arte generativa", "Generative Kunst", "Art génératif", "제너러티브 아트", "生成艺术"], "音に反応": ["Sound-reactive", "Reactivo al sonido", "Reage ao som", "Klangreaktiv", "Réactif au son", "소리에 반응", "随声而动"], "見入れる映像": ["Mesmerizing", "Hipnótico", "Hipnótico", "Hypnotisch", "Hypnotique", "빠져드는 영상", "沉浸影像"], "線": ["Line", "Línea", "Linha", "Linie", "Ligne", "선", "线"], "水面の模様": ["Water patterns", "Patrones en el agua", "Padrões na água", "Wassermuster", "Motifs sur l’eau", "수면의 무늬", "水面纹样"], "塩の模様": ["Salt patterns", "Patrones de sal", "Padrões de sal", "Salzmuster", "Motifs de sel", "소금 무늬", "盐粒图案"], "フラクタル": ["Fractal", "Fractal", "Fractal", "Fraktal", "Fractale", "프랙털", "分形"], "五度圏": ["Circle of fifths", "Círculo de quintas", "Ciclo das quintas", "Quintenzirkel", "Cycle des quintes", "5도권", "五度圈"], "波形": ["Waveform", "Forma de onda", "Forma de onda", "Wellenform", "Forme d’onde", "파형", "波形"], "光る流れ": ["Glowing flow", "Flujo luminoso", "Fluxo luminoso", "Leuchtender Strom", "Flux lumineux", "빛나는 흐름", "发光的流动"], "粒子の宇宙": ["Particle universe", "Universo de partículas", "Universo de partículas", "Teilchenuniversum", "Univers de particules", "입자의 우주", "粒子宇宙"], "アトラクタ": ["Attractor", "Atractor", "Atrator", "Attraktor", "Attracteur", "어트랙터", "吸引子"], "珊瑚": ["Coral", "Coral", "Coral", "Koralle", "Corail", "산호", "珊瑚"], "声の輪": ["Ring of sound", "Anillo sonoro", "Anel sonoro", "Klangring", "Anneau sonore", "소리의 고리", "声之环"], "万華鏡": ["Kaleidoscope", "Caleidoscopio", "Caleidoscópio", "Kaleidoskop", "Kaléidoscope", "만화경", "万花筒"], "光の粒": ["Light particles", "Partículas de luz", "Partículas de luz", "Lichtteilchen", "Particules de lumière", "빛 알갱이", "光粒"], "ゆらぎ": ["Drift", "Ondulación", "Ondulação", "Schweben", "Ondulation", "일렁임", "涟漪"], "流体": ["Fluid", "Fluido", "Fluido", "Fluid", "Fluide", "유체", "流体"], "等高線": ["Contours", "Curvas de nivel", "Curvas de nível", "Höhenlinien", "Courbes de niveau", "등고선", "等高线"], "菌糸": ["Mycelium", "Micelio", "Micélio", "Myzel", "Mycélium", "균사", "菌丝"], "細胞": ["Cells", "Células", "Células", "Zellen", "Cellules", "세포", "细胞"], "微生物": ["Microbes", "Microbios", "Micróbios", "Mikroben", "Microbes", "미생물", "微生物"], "準備中…": ["Getting ready…", "Preparando…", "Preparando…", "Wird vorbereitet…", "Préparation…", "준비 중…", "准备中…"], "録画中…自動で書き出します。テンプレートは録画中も切り替えられます。": ["Recording… It exports automatically. You can switch templates while recording.", "Grabando… Se exporta automáticamente. Puedes cambiar de plantilla mientras grabas.", "Gravando… Exporta automaticamente. Pode trocar o modelo durante a gravação.", "Aufnahme läuft… Wird automatisch exportiert. Vorlagen lassen sich währenddessen wechseln.", "Enregistrement… Export automatique. Vous pouvez changer de modèle pendant l’enregistrement.", "녹화 중… 자동으로 내보냅니다. 녹화 중에도 템플릿을 바꿀 수 있습니다.", "录制中…会自动导出。录制时也可以切换模板。"], "書き出し中…": ["Exporting…", "Exportando…", "Exportando…", "Exportiere…", "Export…", "내보내는 중…", "导出中…"], "動画ができました。下で再生して確かめられます。": ["Your video is ready. Play it below to check.", "Tu vídeo está listo. Reprodúcelo abajo para comprobarlo.", "Seu vídeo está pronto. Reproduza abaixo para conferir.", "Dein Video ist fertig. Unten abspielen und prüfen.", "Votre vidéo est prête. Lisez-la ci-dessous pour vérifier.", "동영상이 완성되었습니다. 아래에서 재생해 확인하세요.", "视频已生成，可在下方播放查看。"], "説明文をコピーしました。": ["Caption copied.", "Descripción copiada.", "Legenda copiada.", "Beschreibung kopiert.", "Légende copiée.", "설명을 복사했습니다.", "已复制说明。"], "先に曲を開いてください。": ["Open a piece first.", "Abre primero una obra.", "Abra uma obra primeiro.", "Öffne zuerst ein Stück.", "Ouvrez d’abord une œuvre.", "먼저 곡을 여세요.", "请先打开一首曲子。"], "このブラウザでは動画を録画できません。": ["This browser can’t record video.", "Este navegador no puede grabar vídeo.", "Este navegador não grava vídeo.", "Dieser Browser kann kein Video aufnehmen.", "Ce navigateur ne peut pas enregistrer de vidéo.", "이 브라우저에서는 동영상을 녹화할 수 없습니다.", "此浏览器无法录制视频。"], "動画のプレビュー（音に合わせて動きます）": ["Video preview (moves with the sound)", "Vista previa (se mueve con el sonido)", "Pré-visualização (move-se com o som)", "Videovorschau (bewegt sich mit dem Klang)", "Aperçu vidéo (bouge avec le son)", "동영상 미리보기(소리에 맞춰 움직임)", "视频预览（随声音而动）"], "動画のテンプレート": ["Video templates", "Plantillas de vídeo", "Modelos de vídeo", "Videovorlagen", "Modèles vidéo", "동영상 템플릿", "视频模板"], "いま鳴っている音を、音に合わせて動く縦動画（1080×1920・30コマ/秒）にします。左の画面がそのまま動画になります。楽器・表情・ミキサー・ペダル・空間・ルーパーの音もそのまま入ります。曲名・楽譜の版・音源のクレジットを映像と説明文の両方に入れます。形式はブラウザによって MP4 または WebM です。": ["Turns what’s playing into a vertical video (1080×1920, 30 fps) that moves with the sound. The preview is exactly what gets recorded, including instruments, expression, mixer, pedals, space and looper. Title, score edition and sound credits go into both the video and the caption. MP4 or WebM depending on the browser.", "Convierte lo que suena en un vídeo vertical (1080×1920, 30 fps) que se mueve con el sonido. La vista previa es lo que se graba, con instrumentos, expresión, mezclador, pedales, espacio y looper. El título, la edición y los créditos van en el vídeo y en la descripción. MP4 o WebM según el navegador.", "Transforma o que está tocando num vídeo vertical (1080×1920, 30 fps) que se move com o som. A pré-visualização é o que será gravado, com instrumentos, expressão, mixer, pedais, espaço e looper. Título, edição e créditos vão no vídeo e na legenda. MP4 ou WebM conforme o navegador.", "Macht aus dem, was gerade klingt, ein Hochkant-Video (1080×1920, 30 fps), das sich mit dem Klang bewegt. Die Vorschau wird genau so aufgenommen – mit Instrumenten, Ausdruck, Mixer, Pedalen, Raum und Looper. Titel, Notenausgabe und Credits stehen im Video und in der Beschreibung. MP4 oder WebM je nach Browser.", "Transforme ce qui joue en vidéo verticale (1080×1920, 30 i/s) qui bouge avec le son. L’aperçu est exactement ce qui est enregistré, avec instruments, expression, mixeur, pédales, espace et looper. Titre, édition et crédits figurent dans la vidéo et la légende. MP4 ou WebM selon le navigateur.", "지금 나는 소리를 소리에 맞춰 움직이는 세로 동영상(1080×1920, 30fps)으로 만듭니다. 미리보기 화면이 그대로 녹화되며 악기·표정·믹서·페달·공간·루퍼 소리도 들어갑니다. 곡명·악보 판·음원 크레딧을 영상과 설명 모두에 넣습니다. 브라우저에 따라 MP4 또는 WebM입니다.", "把正在播放的声音做成随声而动的竖屏视频（1080×1920，30 帧/秒）。预览画面就是录下的内容，乐器、表情、混音、踏板、空间与循环器的声音都会录入。曲名、乐谱版本和音源致谢会同时写入视频和说明。格式依浏览器为 MP4 或 WebM。"], "画面を離れていた間は録画を止めていました。続きから録っています。": ["Recording paused while you were away from the screen. It continues from here.", "La grabación se pausó mientras estabas fuera de la pantalla. Continúa desde aquí.", "A gravação pausou enquanto você saiu da tela. Continua a partir daqui.", "Die Aufnahme pausierte, während du den Bildschirm verlassen hattest. Sie läuft jetzt weiter.", "L’enregistrement était en pause pendant votre absence. Il reprend ici.", "화면을 떠나 있는 동안 녹화를 멈췄습니다. 이어서 녹화합니다.", "离开屏幕期间录制已暂停，现在继续录制。"], "説明": ["About", "Información", "Informação", "Info", "Infos", "설명", "说明"]});for(const [ja,v] of Object.entries(T)){D.EXACT[ja]=v[0];L.forEach((l,i)=>{(D.X[l]=D.X[l]||{})[v[0]]=v[i+1]})}})();
+Object.assign(T,{"聴く": ["Listen", "Escuchar", "Ouvir", "Hören", "Écouter", "듣기", "聆听"], "つくる": ["Create", "Crear", "Criar", "Gestalten", "Créer", "만들기", "创作"], "比べる": ["Compare", "Comparar", "Comparar", "Vergleichen", "Comparer", "비교", "比较"], "動画・共有": ["Video & share", "Vídeo y compartir", "Vídeo e partilha", "Video & Teilen", "Vidéo & partage", "영상·공유", "视频·分享"], "工房": ["Workshop", "Taller", "Oficina", "Werkstatt", "Atelier", "공방", "工坊"], "画面": ["Views", "Vistas", "Vistas", "Ansichten", "Vues", "화면", "视图"], "おまかせ": ["Surprise me", "Sorpréndeme", "Surpreenda-me", "Überrasch mich", "Surprends-moi", "랜덤 재생", "随机播放"], "弾き方・音律": ["Style & tuning", "Estilo y afinación", "Estilo e afinação", "Spielweise & Stimmung", "Jeu & tempérament", "연주법·음률", "演奏法·音律"], "楽譜と出典": ["Score & sources", "Partitura y fuentes", "Partitura e fontes", "Noten & Quellen", "Partition & sources", "악보와 출처", "乐谱与出处"], "クレジット・権利": ["Credits & rights","Créditos y derechos","Créditos e direitos","Credits & Rechte","Crédits & droits","크레딧·권리","致谢与权利"], "リール・ショートを作る": ["Make reels & shorts", "Crear reels y shorts", "Criar reels e shorts", "Reels & Shorts erstellen", "Créer reels et shorts", "릴스·쇼츠 만들기", "制作 Reels 与 Shorts"], "テンプレート": ["Template", "Plantilla", "Modelo", "Vorlage", "Modèle", "템플릿", "模板"], "投稿先": ["Post to", "Publicar en", "Publicar em", "Ziel", "Publier sur", "올릴 곳", "发布到"], "長さ": ["Length", "Duración", "Duração", "Länge", "Durée", "길이", "时长"], "15秒": ["15 s", "15 s", "15 s", "15 s", "15 s", "15초", "15秒"], "30秒": ["30 s", "30 s", "30 s", "30 s", "30 s", "30초", "30秒"], "45秒": ["45 s", "45 s", "45 s", "45 s", "45 s", "45초", "45秒"], "60秒": ["60 s", "60 s", "60 s", "60 s", "60 s", "60초", "60秒"], "Instagram リール": ["Instagram Reels", "Reels de Instagram", "Reels do Instagram", "Instagram Reels", "Reels Instagram", "인스타그램 릴스", "Instagram Reels"], "YouTube ショート": ["YouTube Shorts", "YouTube Shorts", "YouTube Shorts", "YouTube Shorts", "YouTube Shorts", "유튜브 쇼츠", "YouTube Shorts"], "曲の最初から録る": ["Record from the start of the piece", "Grabar desde el inicio", "Gravar desde o início", "Ab Anfang des Stücks aufnehmen", "Enregistrer depuis le début", "곡 처음부터 녹화", "从乐曲开头录制"], "最後にクレジットを映す": ["Show credits at the end", "Mostrar créditos al final", "Mostrar créditos no final", "Credits am Ende zeigen", "Afficher les crédits à la fin", "마지막에 크레딧 표시", "结尾显示致谢"], "光の点滅を抑える": ["Reduce flashing", "Reducir destellos", "Reduzir piscadas", "Blinken reduzieren", "Réduire les clignotements", "깜빡임 줄이기", "减少闪烁"], "● 録画する": ["● Record", "● Grabar", "● Gravar", "● Aufnehmen", "● Enregistrer", "● 녹화", "● 录制"], "■ 止めて書き出す": ["■ Stop & export", "■ Detener y exportar", "■ Parar e exportar", "■ Stoppen & exportieren", "■ Arrêter et exporter", "■ 멈추고 내보내기", "■ 停止并导出"], "▶ 音を鳴らしてプレビュー": ["▶ Play to preview", "▶ Reproducir para previsualizar", "▶ Tocar para pré-visualizar", "▶ Abspielen zur Vorschau", "▶ Lire pour prévisualiser", "▶ 소리 내서 미리보기", "▶ 播放以预览"], "■ 音を止める": ["■ Stop sound", "■ Detener sonido", "■ Parar som", "■ Ton stoppen", "■ Arrêter le son", "■ 소리 멈추기", "■ 停止声音"], "動画を保存": ["Save video", "Guardar vídeo", "Salvar vídeo", "Video speichern", "Enregistrer la vidéo", "동영상 저장", "保存视频"], "共有": ["Share", "Compartir", "Partilhar", "Teilen", "Partager", "공유", "分享"], "説明文をコピー": ["Copy caption", "Copiar descripción", "Copiar legenda", "Beschreibung kopieren", "Copier la légende", "설명 복사", "复制说明"], "できた動画": ["Your video", "Tu vídeo", "Seu vídeo", "Dein Video", "Votre vidéo", "완성된 동영상", "生成的视频"], "説明文（投稿用）": ["Caption (for posting)", "Descripción (para publicar)", "Legenda (para publicar)", "Beschreibung (zum Posten)", "Légende (pour publier)", "설명(게시용)", "说明（用于发布）"], "音の形": ["Sound shapes", "Formas del sonido", "Formas do som", "Klangformen", "Formes du son", "소리의 형태", "声音的形状"], "クラシック": ["Classical", "Clásica", "Clássica", "Klassik", "Classique", "클래식", "古典"], "生成アート": ["Generative art", "Arte generativo", "Arte generativa", "Generative Kunst", "Art génératif", "제너러티브 아트", "生成艺术"], "音に反応": ["Sound-reactive", "Reactivo al sonido", "Reage ao som", "Klangreaktiv", "Réactif au son", "소리에 반응", "随声而动"], "見入れる映像": ["Mesmerizing", "Hipnótico", "Hipnótico", "Hypnotisch", "Hypnotique", "빠져드는 영상", "沉浸影像"], "線": ["Line", "Línea", "Linha", "Linie", "Ligne", "선", "线"], "水面の模様": ["Water patterns", "Patrones en el agua", "Padrões na água", "Wassermuster", "Motifs sur l’eau", "수면의 무늬", "水面纹样"], "塩の模様": ["Salt patterns", "Patrones de sal", "Padrões de sal", "Salzmuster", "Motifs de sel", "소금 무늬", "盐粒图案"], "フラクタル": ["Fractal", "Fractal", "Fractal", "Fraktal", "Fractale", "프랙털", "分形"], "五度圏": ["Circle of fifths", "Círculo de quintas", "Ciclo das quintas", "Quintenzirkel", "Cycle des quintes", "5도권", "五度圈"], "波形": ["Waveform", "Forma de onda", "Forma de onda", "Wellenform", "Forme d’onde", "파형", "波形"], "光る流れ": ["Glowing flow", "Flujo luminoso", "Fluxo luminoso", "Leuchtender Strom", "Flux lumineux", "빛나는 흐름", "发光的流动"], "粒子の宇宙": ["Particle universe", "Universo de partículas", "Universo de partículas", "Teilchenuniversum", "Univers de particules", "입자의 우주", "粒子宇宙"], "アトラクタ": ["Attractor", "Atractor", "Atrator", "Attraktor", "Attracteur", "어트랙터", "吸引子"], "珊瑚": ["Coral", "Coral", "Coral", "Koralle", "Corail", "산호", "珊瑚"], "声の輪": ["Ring of sound", "Anillo sonoro", "Anel sonoro", "Klangring", "Anneau sonore", "소리의 고리", "声之环"], "万華鏡": ["Kaleidoscope", "Caleidoscopio", "Caleidoscópio", "Kaleidoskop", "Kaléidoscope", "만화경", "万花筒"], "光の粒": ["Light particles", "Partículas de luz", "Partículas de luz", "Lichtteilchen", "Particules de lumière", "빛 알갱이", "光粒"], "ゆらぎ": ["Drift", "Ondulación", "Ondulação", "Schweben", "Ondulation", "일렁임", "涟漪"], "流体": ["Fluid", "Fluido", "Fluido", "Fluid", "Fluide", "유체", "流体"], "等高線": ["Contours", "Curvas de nivel", "Curvas de nível", "Höhenlinien", "Courbes de niveau", "등고선", "等高线"], "菌糸": ["Mycelium", "Micelio", "Micélio", "Myzel", "Mycélium", "균사", "菌丝"], "細胞": ["Cells", "Células", "Células", "Zellen", "Cellules", "세포", "细胞"], "微生物": ["Microbes", "Microbios", "Micróbios", "Mikroben", "Microbes", "미생물", "微生物"], "準備中…": ["Getting ready…", "Preparando…", "Preparando…", "Wird vorbereitet…", "Préparation…", "준비 중…", "准备中…"], "録画中…自動で書き出します。テンプレートは録画中も切り替えられます。": ["Recording… It exports automatically. You can switch templates while recording.", "Grabando… Se exporta automáticamente. Puedes cambiar de plantilla mientras grabas.", "Gravando… Exporta automaticamente. Pode trocar o modelo durante a gravação.", "Aufnahme läuft… Wird automatisch exportiert. Vorlagen lassen sich währenddessen wechseln.", "Enregistrement… Export automatique. Vous pouvez changer de modèle pendant l’enregistrement.", "녹화 중… 자동으로 내보냅니다. 녹화 중에도 템플릿을 바꿀 수 있습니다.", "录制中…会自动导出。录制时也可以切换模板。"], "書き出し中…": ["Exporting…", "Exportando…", "Exportando…", "Exportiere…", "Export…", "내보내는 중…", "导出中…"], "動画ができました。下で再生して確かめられます。": ["Your video is ready. Play it below to check.", "Tu vídeo está listo. Reprodúcelo abajo para comprobarlo.", "Seu vídeo está pronto. Reproduza abaixo para conferir.", "Dein Video ist fertig. Unten abspielen und prüfen.", "Votre vidéo est prête. Lisez-la ci-dessous pour vérifier.", "동영상이 완성되었습니다. 아래에서 재생해 확인하세요.", "视频已生成，可在下方播放查看。"], "説明文をコピーしました。": ["Caption copied.", "Descripción copiada.", "Legenda copiada.", "Beschreibung kopiert.", "Légende copiée.", "설명을 복사했습니다.", "已复制说明。"], "先に曲を開いてください。": ["Open a piece first.", "Abre primero una obra.", "Abra uma obra primeiro.", "Öffne zuerst ein Stück.", "Ouvrez d’abord une œuvre.", "먼저 곡을 여세요.", "请先打开一首曲子。"], "このブラウザでは動画を録画できません。": ["This browser can’t record video.", "Este navegador no puede grabar vídeo.", "Este navegador não grava vídeo.", "Dieser Browser kann kein Video aufnehmen.", "Ce navigateur ne peut pas enregistrer de vidéo.", "이 브라우저에서는 동영상을 녹화할 수 없습니다.", "此浏览器无法录制视频。"], "動画のプレビュー（音に合わせて動きます）": ["Video preview (moves with the sound)", "Vista previa (se mueve con el sonido)", "Pré-visualização (move-se com o som)", "Videovorschau (bewegt sich mit dem Klang)", "Aperçu vidéo (bouge avec le son)", "동영상 미리보기(소리에 맞춰 움직임)", "视频预览（随声音而动）"], "動画のテンプレート": ["Video templates", "Plantillas de vídeo", "Modelos de vídeo", "Videovorlagen", "Modèles vidéo", "동영상 템플릿", "视频模板"], "いま鳴っている音を、音に合わせて動く縦動画（1080×1920・30コマ/秒）にします。左の画面がそのまま動画になります。楽器・表情・ミキサー・ペダル・空間・ルーパーの音もそのまま入ります。曲名・楽譜の版・音源のクレジットを映像と説明文の両方に入れます。形式はブラウザによって MP4 または WebM です。": ["Turns what’s playing into a vertical video (1080×1920, 30 fps) that moves with the sound. The preview is exactly what gets recorded, including instruments, expression, mixer, pedals, space and looper. Title, score edition and sound credits go into both the video and the caption. MP4 or WebM depending on the browser.", "Convierte lo que suena en un vídeo vertical (1080×1920, 30 fps) que se mueve con el sonido. La vista previa es lo que se graba, con instrumentos, expresión, mezclador, pedales, espacio y looper. El título, la edición y los créditos van en el vídeo y en la descripción. MP4 o WebM según el navegador.", "Transforma o que está tocando num vídeo vertical (1080×1920, 30 fps) que se move com o som. A pré-visualização é o que será gravado, com instrumentos, expressão, mixer, pedais, espaço e looper. Título, edição e créditos vão no vídeo e na legenda. MP4 ou WebM conforme o navegador.", "Macht aus dem, was gerade klingt, ein Hochkant-Video (1080×1920, 30 fps), das sich mit dem Klang bewegt. Die Vorschau wird genau so aufgenommen – mit Instrumenten, Ausdruck, Mixer, Pedalen, Raum und Looper. Titel, Notenausgabe und Credits stehen im Video und in der Beschreibung. MP4 oder WebM je nach Browser.", "Transforme ce qui joue en vidéo verticale (1080×1920, 30 i/s) qui bouge avec le son. L’aperçu est exactement ce qui est enregistré, avec instruments, expression, mixeur, pédales, espace et looper. Titre, édition et crédits figurent dans la vidéo et la légende. MP4 ou WebM selon le navigateur.", "지금 나는 소리를 소리에 맞춰 움직이는 세로 동영상(1080×1920, 30fps)으로 만듭니다. 미리보기 화면이 그대로 녹화되며 악기·표정·믹서·페달·공간·루퍼 소리도 들어갑니다. 곡명·악보 판·음원 크레딧을 영상과 설명 모두에 넣습니다. 브라우저에 따라 MP4 또는 WebM입니다.", "把正在播放的声音做成随声而动的竖屏视频（1080×1920，30 帧/秒）。预览画面就是录下的内容，乐器、表情、混音、踏板、空间与循环器的声音都会录入。曲名、乐谱版本和音源致谢会同时写入视频和说明。格式依浏览器为 MP4 或 WebM。"], "画面を離れていた間は録画を止めていました。続きから録っています。": ["Recording paused while you were away from the screen. It continues from here.", "La grabación se pausó mientras estabas fuera de la pantalla. Continúa desde aquí.", "A gravação pausou enquanto você saiu da tela. Continua a partir daqui.", "Die Aufnahme pausierte, während du den Bildschirm verlassen hattest. Sie läuft jetzt weiter.", "L’enregistrement était en pause pendant votre absence. Il reprend ici.", "화면을 떠나 있는 동안 녹화를 멈췄습니다. 이어서 녹화합니다.", "离开屏幕期间录制已暂停，现在继续录制。"], "編曲": ["Arrange", "Arreglo", "Arranjo", "Arrangieren", "Arranger", "편곡", "编曲"], "編曲の司令塔": ["Arrangement control", "Centro de arreglos", "Central de arranjos", "Arrangement-Zentrale", "Pilotage des arrangements", "편곡 사령탑", "编曲指挥台"], "曲を最後まで鳴らすと、そこからは毎周ちがう編曲で流れ続けます（くり返し ↻ がオンの時）。ここで、どんな編曲を出してよいかを選びます。選んだ中から毎回組み合わせが変わり、直前と同じ組み合わせにはなりません。": ["When a piece reaches its end it keeps playing, with a new arrangement on every pass (while repeat ↻ is on). Choose here which kinds of arrangement may appear. Each pass picks a new combination from your choices, never the same as the one before.", "Cuando la pieza llega al final sigue sonando con un arreglo nuevo en cada vuelta (con la repetición ↻ activada). Elige aquí qué arreglos pueden aparecer. Cada vuelta combina tus opciones de otra forma, nunca igual que la anterior.", "Quando a peça chega ao fim, continua a tocar com um arranjo novo a cada volta (com a repetição ↻ ligada). Escolha aqui que arranjos podem aparecer. Cada volta combina as suas escolhas de outra forma, nunca igual à anterior.", "Am Ende spielt das Stück weiter, in jeder Runde neu arrangiert (wenn Wiederholen ↻ an ist). Wähle hier, welche Arrangements vorkommen dürfen. Jede Runde kombiniert deine Auswahl neu, nie wie die vorige.", "Arrivée à la fin, la pièce continue avec un nouvel arrangement à chaque tour (si la répétition ↻ est active). Choisissez ici quels arrangements peuvent apparaître. Chaque tour combine vos choix autrement, jamais comme le précédent.", "곡이 끝나면 반복(↻)이 켜져 있을 때 매 회 다른 편곡으로 계속 흐릅니다. 어떤 편곡을 낼지 여기서 고릅니다. 고른 것 중에서 매번 조합이 바뀌며, 직전과 같은 조합은 나오지 않습니다.", "乐曲播完后（开启重复 ↻ 时）会以每轮不同的编曲继续播放。在这里选择允许出现哪些编曲。每轮从所选内容中换一种组合，不会与上一轮相同。"], "いま鳴っている編曲": ["Arrangement now playing", "Arreglo que suena", "Arranjo a tocar", "Aktuelles Arrangement", "Arrangement en cours", "지금 흐르는 편곡", "当前编曲"], "原曲": ["Original", "Original", "Original", "Original", "Original", "원곡", "原曲"], "停止中": ["Stopped", "Detenido", "Parado", "Gestoppt", "Arrêté", "정지", "已停止"], "自動編曲 ON": ["Auto-arrange ON", "Arreglo automático ON", "Arranjo automático ON", "Auto-Arrangement AN", "Arrangement auto ON", "자동 편곡 ON", "自动编曲 开"], "自動編曲 OFF": ["Auto-arrange OFF", "Arreglo automático OFF", "Arranjo automático OFF", "Auto-Arrangement AUS", "Arrangement auto OFF", "자동 편곡 OFF", "自动编曲 关"], "▶▶ 次の編曲へ": ["▶▶ Next arrangement", "▶▶ Siguiente arreglo", "▶▶ Próximo arranjo", "▶▶ Nächstes Arrangement", "▶▶ Arrangement suivant", "▶▶ 다음 편곡", "▶▶ 下一个编曲"], "原曲に戻す": ["Back to original", "Volver al original", "Voltar ao original", "Zurück zum Original", "Revenir à l’original", "원곡으로", "回到原曲"], "この編曲を固定": ["Keep this arrangement", "Fijar este arreglo", "Fixar este arranjo", "Dieses behalten", "Garder cet arrangement", "이 편곡 고정", "固定此编曲"], "固定中（解除）": ["Kept (release)", "Fijado (soltar)", "Fixado (soltar)", "Behalten (lösen)", "Gardé (libérer)", "고정 중(해제)", "已固定（解除）"], "おすすめ": ["Presets", "Sugerencias", "Sugestões", "Vorschläge", "Suggestions", "추천", "推荐"], "原曲に近く": ["Close to original", "Cerca del original", "Perto do original", "Nah am Original", "Proche de l’original", "원곡에 가깝게", "接近原曲"], "伴奏だけ": ["Accompaniment only", "Solo acompañamiento", "Só acompanhamento", "Nur Begleitung", "Accompagnement seul", "반주만", "只改伴奏"], "旅する転調": ["Travelling keys", "Tonalidades viajeras", "Tonalidades viajantes", "Reisende Tonarten", "Tonalités voyageuses", "여행하는 전조", "旅行的转调"], "大胆": ["Bold", "Audaz", "Ousado", "Kühn", "Audacieux", "대담하게", "大胆"], "伴奏の形": ["Accompaniment", "Acompañamiento", "Acompanhamento", "Begleitung", "Accompagnement", "반주 형태", "伴奏形态"], "そのまま": ["As written", "Tal cual", "Como está", "Wie notiert", "Tel quel", "그대로", "保持原样"], "分散和音": ["Broken chords", "Acordes arpegiados", "Acordes arpejados", "Gebrochene Akkorde", "Accords brisés", "분산화음", "分解和弦"], "拍ごとの和音": ["Chord on each beat", "Acorde en cada pulso", "Acorde em cada tempo", "Akkord auf jedem Schlag", "Accord à chaque temps", "박마다 화음", "每拍和弦"], "アルベルティ・バス": ["Alberti bass", "Bajo Alberti", "Baixo de Alberti", "Alberti-Bass", "Basse d’Alberti", "알베르티 베이스", "阿尔贝蒂低音"], "軽く": ["Lighter", "Más ligero", "Mais leve", "Leichter", "Plus léger", "가볍게", "轻一些"], "音域": ["Register", "Registro", "Registo", "Lage", "Registre", "음역", "音域"], "旋律を1オクターブ上": ["Melody up an octave", "Melodía una octava arriba", "Melodia uma oitava acima", "Melodie eine Oktave höher", "Mélodie une octave plus haut", "선율 1옥타브 위", "旋律高八度"], "旋律を1オクターブ下": ["Melody down an octave", "Melodía una octava abajo", "Melodia uma oitava abaixo", "Melodie eine Oktave tiefer", "Mélodie une octave plus bas", "선율 1옥타브 아래", "旋律低八度"], "低音を1オクターブ下": ["Bass down an octave", "Bajo una octava abajo", "Baixo uma oitava abaixo", "Bass eine Oktave tiefer", "Basse une octave plus bas", "저음 1옥타브 아래", "低音低八度"], "転調": ["Key change", "Modulación", "Modulação", "Tonartwechsel", "Modulation", "전조", "转调"], "原調": ["Original key", "Tonalidad original", "Tom original", "Originaltonart", "Tonalité d’origine", "원조", "原调"], "4度上": ["Up a 4th", "4ª arriba", "4ª acima", "Quarte höher", "Quarte au-dessus", "4도 위", "上四度"], "5度上": ["Up a 5th", "5ª arriba", "5ª acima", "Quinte höher", "Quinte au-dessus", "5도 위", "上五度"], "短3度上": ["Up a minor 3rd", "3ª menor arriba", "3ª menor acima", "Kleine Terz höher", "Tierce mineure au-dessus", "단3도 위", "上小三度"], "2度下": ["Down a 2nd", "2ª abajo", "2ª abaixo", "Sekunde tiefer", "Seconde en dessous", "2도 아래", "下二度"], "短3度下": ["Down a minor 3rd", "3ª menor abajo", "3ª menor abaixo", "Kleine Terz tiefer", "Tierce mineure en dessous", "단3도 아래", "下小三度"], "4度下": ["Down a 4th", "4ª abajo", "4ª abaixo", "Quarte tiefer", "Quarte en dessous", "4도 아래", "下四度"], "旋律の上下反転": ["Flip the melody", "Invertir la melodía", "Inverter a melodia", "Melodie spiegeln", "Renverser la mélodie", "선율 상하 반전", "旋律上下翻转"], "しない": ["Never", "Nunca", "Nunca", "Nie", "Jamais", "안 함", "不"], "ときどき": ["Sometimes", "A veces", "Às vezes", "Manchmal", "Parfois", "가끔", "偶尔"], "よく": ["Often", "A menudo", "Muitas vezes", "Oft", "Souvent", "자주", "经常"], "編曲が変わる間隔": ["How often it changes", "Cada cuánto cambia", "Com que frequência muda", "Wie oft es wechselt", "Fréquence du changement", "편곡이 바뀌는 간격", "编曲变化间隔"], "毎周": ["Every pass", "Cada vuelta", "Cada volta", "Jede Runde", "À chaque tour", "매 회", "每轮"], "2周ごと": ["Every 2 passes", "Cada 2 vueltas", "Cada 2 voltas", "Alle 2 Runden", "Tous les 2 tours", "2회마다", "每2轮"], "4周ごと": ["Every 4 passes", "Cada 4 vueltas", "Cada 4 voltas", "Alle 4 Runden", "Tous les 4 tours", "4회마다", "每4轮"], "これまでの編曲": ["Recent arrangements", "Arreglos recientes", "Arranjos recentes", "Bisherige Arrangements", "Arrangements récents", "지금까지의 편곡", "最近的编曲"], "テンポ・キー・音量": ["Tempo, key & volume", "Tempo, tonalidad y volumen", "Andamento, tom e volume", "Tempo, Tonart & Lautstärke", "Tempo, tonalité & volume", "템포·키·음량", "速度·调·音量"], "鳴らしたまま変えられます。テンポとキーは今の拍から滑らかに切り替わり、「聴く」の再生にも効きます。": ["Change them while it plays. Tempo and key switch smoothly from the current beat, and also apply to Listen.", "Cámbialos mientras suena. Tempo y tonalidad cambian suavemente desde el pulso actual y también se aplican a Escuchar.", "Mude enquanto toca. Andamento e tom mudam suavemente a partir do tempo atual e valem também para Ouvir.", "Während des Spielens änderbar. Tempo und Tonart wechseln weich ab dem aktuellen Schlag und gelten auch für Hören.", "Modifiables pendant la lecture. Tempo et tonalité changent en douceur dès le temps en cours et s’appliquent aussi à Écouter.", "재생 중에도 바꿀 수 있습니다. 템포와 키는 지금 박부터 부드럽게 바뀌며 '듣기'에도 적용됩니다.", "播放中即可更改。速度和调从当前拍平滑切换，也作用于「聆听」。"], "原曲のテンポに戻す": ["Back to the original tempo", "Volver al tempo original", "Voltar ao andamento original", "Zurück zum Originaltempo", "Revenir au tempo d’origine", "원곡 템포로", "回到原速"], "原調に戻す": ["Back to the original key", "Volver a la tonalidad original", "Voltar ao tom original", "Zurück zur Originaltonart", "Revenir à la tonalité d’origine", "원조로", "回到原调"], "音符を書き換える": ["Rewrite the notes", "Reescribir las notas", "Reescrever as notas", "Noten umschreiben", "Réécrire les notes", "음표 고쳐 쓰기", "改写音符"], "楽譜を選ぶ・持ち込む": ["Choose or bring a score", "Elegir o traer partitura", "Escolher ou trazer partitura", "Noten wählen oder mitbringen", "Choisir ou importer", "악보 고르기·가져오기", "选择或导入乐谱"], "原曲と聴き比べる": ["Compare with the original", "Comparar con el original", "Comparar com o original", "Mit dem Original vergleichen", "Comparer à l’original", "원곡과 비교", "与原曲对比"], "動画にする": ["Make a video", "Hacer un vídeo", "Fazer um vídeo", "Video machen", "Faire une vidéo", "영상으로", "做成视频"], "音符そのものを書き換えるラボです。楽器・テンポ・キー・音量は「つくる」、自動で流れ続ける編曲は「編曲」で決めます。ここでは楽譜を持ち込み、変形や変奏で音符を書き換え、原曲と聴き比べ、動画にします。": ["A lab for rewriting the notes themselves. Instruments, tempo, key and volume live in Create; the endless auto-arrangement is set in Arrange. Here you bring in a score, rewrite its notes with transformations and variations, compare with the original and turn it into a video.", "Un laboratorio para reescribir las notas. Instrumentos, tempo, tonalidad y volumen están en Crear; el arreglo automático, en Arreglo. Aquí traes una partitura, reescribes sus notas, la comparas con el original y haces un vídeo.", "Um laboratório para reescrever as próprias notas. Instrumentos, andamento, tom e volume ficam em Criar; o arranjo automático, em Arranjo. Aqui traz uma partitura, reescreve as notas, compara com o original e faz um vídeo.", "Ein Labor, um die Noten selbst umzuschreiben. Instrumente, Tempo, Tonart und Lautstärke sind unter Gestalten, das Auto-Arrangement unter Arrangieren. Hier bringst du Noten mit, schreibst sie um, vergleichst mit dem Original und machst ein Video.", "Un labo pour réécrire les notes elles-mêmes. Instruments, tempo, tonalité et volume sont dans Créer ; l’arrangement automatique dans Arranger. Ici, importez une partition, réécrivez ses notes, comparez à l’original et faites-en une vidéo.", "음표 자체를 고쳐 쓰는 실험실입니다. 악기·템포·키·음량은 '만들기', 자동 편곡은 '편곡'에서 정합니다. 여기서는 악보를 가져와 변형·변주로 고쳐 쓰고, 원곡과 비교하고, 영상으로 만듭니다.", "改写音符本身的实验室。乐器、速度、调和音量在「创作」，自动编曲在「编曲」。在这里导入乐谱，用变形和变奏改写音符，与原曲对比，并做成视频。"], "変形は楽譜全体の形を変えます（逆行・反行・分散和音・拡大）。制約付き変奏は、1世代ごとに選んだ割合の音を1〜2半音だけ動かします（リズムは保つ）。どちらも鳴らしたまま反映されます。": ["Transformations reshape the whole score (retrograde, inversion, broken chords, augmentation). Constrained variation moves the chosen share of notes by one or two semitones per generation, keeping the rhythm. Both apply while it plays.", "Las transformaciones cambian toda la partitura (retrógrado, inversión, arpegios, aumentación). La variación restringida mueve una o dos semitonos la proporción elegida de notas por generación, sin tocar el ritmo. Ambas se aplican mientras suena.", "As transformações mudam toda a partitura (retrógrado, inversão, arpejos, aumentação). A variação restrita move um ou dois semitons a proporção escolhida de notas por geração, mantendo o ritmo. Ambas valem enquanto toca.", "Transformationen formen die ganze Partitur um (Krebs, Umkehrung, gebrochene Akkorde, Augmentation). Die begrenzte Variation verschiebt pro Generation den gewählten Anteil der Noten um ein bis zwei Halbtöne, der Rhythmus bleibt. Beides wirkt während des Spielens.", "Les transformations remodèlent toute la partition (rétrograde, renversement, accords brisés, augmentation). La variation contrainte déplace d’un ou deux demi-tons la part choisie des notes à chaque génération, sans toucher au rythme. Les deux s’appliquent en jouant.", "변형은 악보 전체의 모양을 바꿉니다(역행·반행·분산화음·확대). 제약 변주는 세대마다 고른 비율의 음을 1~2반음 움직입니다(리듬 유지). 둘 다 재생 중에 반영됩니다.", "变形会改变整个乐谱的形态（逆行、倒影、分解和弦、扩大）。受限变奏每一代把所选比例的音移动一到两个半音（保持节奏）。两者都在播放中即时生效。"], "高域フィルター": ["High-cut filter", "Filtro de agudos", "Filtro de agudos", "Höhenfilter", "Filtre des aigus", "고역 필터", "高频滤波"], "全体音量": ["Master volume", "Volumen general", "Volume geral", "Gesamtlautstärke", "Volume général", "전체 음량", "总音量"], "まだありません": ["None yet", "Aún no hay", "Ainda não há", "Noch keine", "Aucun pour l’instant", "아직 없음", "暂无"], "説明": ["About", "Información", "Informação", "Info", "Infos", "설명", "说明"]});for(const [ja,v] of Object.entries(T)){D.EXACT[ja]=v[0];L.forEach((l,i)=>{(D.X[l]=D.X[l]||{})[v[0]]=v[i+1]})}})();
 </script>
     <script>/* src/studio-ui.js */
 // スタジオの画面：表情つまみ、ミキサー、ペダルボード、パッド、ルーパーのタブ。音は src/studio.js と src/sae-studio.js が出す。
@@ -8124,7 +8167,7 @@ window.__i18n={set,get:()=>lang,langs:LANGS.slice(),t:tr,x:s=>{const en=JP.test(
       // 公開サイト（https）では、一度開いたらオフラインでも開けるようにする（site/sw.js）
       if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js").catch(() => {});
     </script>
-  <style>/* src/shell.css — 画面を「聴く・つくる・比べる・動画・工房」に分け、いつも1画面だけ見せる */
+  <style>/* src/shell.css — 画面を「聴く・つくる・編曲・動画・工房」に分け、いつも1画面だけ見せる */
 .app-shell > .view { max-width: 1180px; margin: 0 auto; width: 100%; }
 .app-shell > .view[data-view="listen"] { max-width: 860px; }
 .app-shell > .view[hidden] { display: none !important; }
@@ -8177,7 +8220,7 @@ body { padding-bottom: calc(var(--dock-h) + 36px + env(safe-area-inset-bottom));
 .export-list > li > div > b { display: inline-flex; align-items: center; }
 </style>
     <script>/* src/shell.js — 俯瞰できる画面の骨組み（sound archeology で追加）
-   - 画面を「聴く・つくる・比べる・動画・工房」の5つに分け、いつも1画面だけ見せる。下の再生バーはどの画面でも出たまま。
+   - 画面を「聴く・つくる・編曲・動画・工房」の5つに分け、いつも1画面だけ見せる。下の再生バーはどの画面でも出たまま。
    - パソコンは上のバーの中央、スマホ・タブレットは下のタブで切り替える。最後に開いた画面を覚える。
    - 「聴く」は、細かい設定（弾き方・音律）と出典を折りたたんで、選ぶ・鳴らすだけにする。
    - 隠れた画面の中へ scrollIntoView したら、その画面に切り替える（既存の処理がそのまま動く）。
@@ -8193,7 +8236,7 @@ body { padding-bottom: calc(var(--dock-h) + 36px + env(safe-area-inset-bottom));
     share: '<rect x="3" y="3" width="18" height="18" rx="4"/><path d="M10 8l6 4-6 4z"/>',
     lab: '<path d="M9 3h6M10 3v6L4 19a2 2 0 0 0 1.7 3h12.6A2 2 0 0 0 20 19l-6-10V3"/><path d="M7 15h10"/>',
   };
-  const VIEWS = [["listen", "聴く"], ["make", "つくる"], ["compare", "比べる"], ["share", "動画・共有"], ["lab", "工房"]];
+  const VIEWS = [["listen", "聴く"], ["make", "つくる"], ["compare", "編曲"], ["share", "動画・共有"], ["lab", "工房"]];
   const svg = (k) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[k]}</svg>`;
   const parts = {
     listen: [q("section.now.device")],
@@ -8254,6 +8297,7 @@ body { padding-bottom: calc(var(--dock-h) + 36px + env(safe-area-inset-bottom));
     };
     anchor.append(b);
   };
+  window.saInfo = info;
   const heads = (sel, textSel) => {
     for (const box of document.querySelectorAll(sel)) {
       const h = box.querySelector("h2, h3, b");
@@ -9275,5 +9319,245 @@ window.__saReel = { pick, styles: () => TPL.flatMap((g) => g[1].map((x) => x[0])
 
 })();
 </script>
-  </body>
+  <style>/* src/director.css — つくる（テンポ・キー・音量）・編曲の司令塔・工房の流れ */
+.globalbox { margin: 0 0 16px; padding: 14px; border-radius: 16px; background: var(--sunk); }
+.gb-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px 18px; }
+.gb-item { display: flex; flex-direction: column; gap: 6px; min-width: 0; font-size: .88rem; color: var(--ink-2); }
+.gb-item > label { display: flex; align-items: center; gap: 6px; min-height: 30px; }
+label.gb-item { display: grid; grid-template-columns: auto 1fr; grid-auto-rows: minmax(30px, auto); align-items: center; column-gap: 8px; row-gap: 6px; }
+label.gb-item > input { grid-column: 1 / -1; }
+label.gb-item > output { font-size: .88rem; }
+.gb-item input[type=range] { width: 100%; }
+label.gb-item > output { white-space: nowrap; }
+.gb-reset { margin-left: auto; flex: none; width: 30px !important; height: 30px !important; min-width: 0 !important; min-height: 0 !important; padding: 0; border-radius: 50%; border: 1px solid color-mix(in srgb, var(--ink) 18%, transparent); background: var(--raised); color: var(--ink-2); font-size: .9rem; line-height: 1; }
+@media (max-width: 760px) { .gb-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+.director .dir-now { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin: 8px 0 16px; padding: 16px; border-radius: 16px; background: #000; }
+.dir-now-label { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.dir-now-label small { color: var(--ink-3); font-size: .78rem; }
+.dir-now-label b { font-size: 1.15rem; line-height: 1.35; }
+.dir-lap { color: var(--chords); font-size: .8rem; }
+.dir-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.dir-actions button { min-height: 44px; }
+.dir-actions button:disabled { opacity: .4; }
+.dir-on[aria-pressed="true"], #dirHold[aria-pressed="true"] { background: var(--chords); color: #120f2a; border-color: var(--chords); }
+.director h3 { margin: 0 0 8px; font-size: .95rem; }
+.dir-preset-row { margin-bottom: 14px; }
+.dir-presets, .dir-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.dir-chip { min-height: 40px; font-size: .86rem; }
+.dir-groups { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; }
+.dir-group { padding: 14px; border-radius: 16px; background: var(--sunk); }
+.dir-history-box { margin-top: 14px; }
+.dir-history { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.dir-history li { padding: 4px 10px; border-radius: 999px; background: var(--sunk); color: var(--ink-2); font-size: .8rem; }
+.dir-history li:first-child { color: var(--ink); outline: 1px solid var(--chords); }
+.dir-history li.dir-empty { background: none; outline: 0; padding: 0; color: var(--ink-3); }
+
+.ws-flow { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin: 0 0 16px; padding: 0; list-style: none; }
+.ws-flow button { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 48px; padding: 6px 12px; border-radius: 14px; background: var(--sunk); border: 1px solid color-mix(in srgb, var(--ink) 14%, transparent); color: var(--ink-2); text-align: left; font-size: .86rem; }
+.ws-flow b { display: inline-grid; place-items: center; flex: none; width: 24px; height: 24px; border-radius: 50%; background: var(--chords); color: #120f2a; font-size: .8rem; }
+@media (max-width: 760px) { .ws-flow { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.ws-flash { outline: 2px solid var(--chords); outline-offset: 4px; transition: outline-color .6s; }
+</style>
+    <script>/* src/director.js — 役割をはっきり分ける（sound archeology で追加）
+   - つくる：音のすべて（楽器・テンポ・キー・全体音量・高域フィルター）。テンポとキーは鳴らしたまま変わる。
+   - 編曲（旧「比べる」）：曲の終わりから流れ続ける自動編曲の司令塔。どんな編曲を出すかを選ぶ。
+   - 工房：音符そのものを書き換えるラボ（楽譜を持ち込む → 変形・変奏 → 原曲と聴き比べる → 動画）。 */
+(() => {
+  const q = (s, r = document) => r.querySelector(s);
+  const el = (tag, attrs = {}, ...kids) => {
+    const n = document.createElement(tag);
+    for (const [k, v] of Object.entries(attrs)) {
+      if (k === "class") n.className = v; else if (k === "text") n.textContent = v;
+      else if (k.startsWith("on")) n[k] = v; else n.setAttribute(k, v);
+    }
+    n.append(...kids.filter((k) => k != null)); return n;
+  };
+  const view = (id) => q(`.app-shell > .view[data-view="${id}"]`);
+  const info = (t, a) => window.saInfo?.(t, a);
+  const isPlaying = () => typeof playing !== "undefined" && playing;
+
+  // ── つくる：テンポ・キー・音量 ───────────────────────────────
+  const rack = q("#rack");
+  const tempoBox = q("#tempo")?.parentElement, keyBox = q("#transpose")?.parentElement;
+  const gainLab = q("#masterGain")?.closest("label"), cutLab = q("#cutoffHz")?.closest("label");
+  if (rack && tempoBox && keyBox && gainLab && cutLab) {
+    const oldRow = gainLab.parentElement;
+    const resetBtn = (label, fn) => el("button", { type: "button", class: "gb-reset", "aria-label": label, title: label, text: "↺", onclick: fn });
+    const tempoReset = resetBtn("原曲のテンポに戻す", () => setTempo(original?.bpm ? Math.round(original.bpm) : 100, true));
+    const keyReset = resetBtn("原調に戻す", () => setKey(0, true));
+    tempoBox.className = "gb-item"; keyBox.className = "gb-item";
+    tempoBox.querySelector("label").append(tempoReset);
+    keyBox.querySelector("label").append(keyReset);
+    gainLab.classList.add("gb-item"); cutLab.classList.add("gb-item");
+    const box = el("div", { class: "globalbox", id: "globalBox" },
+      el("div", { class: "orch-head" }, el("h3", { text: "テンポ・キー・音量" }),
+        el("p", { text: "鳴らしたまま変えられます。テンポとキーは今の拍から滑らかに切り替わり、「聴く」の再生にも効きます。" })),
+      el("div", { class: "gb-grid" }, tempoBox, keyBox, gainLab, cutLab));
+    const orch = q("#orch", rack);
+    (orch || rack.querySelector(".rack-tabs")).before(box);
+    info(box.querySelector(".orch-head p"), box.querySelector(".orch-head h3"));
+    if (oldRow && !oldRow.children.length) oldRow.remove();
+  }
+  // 止めずに切り替える（ドラッグ中は 90ms ごとにまとめる）
+  const throttle = (fn) => { let last = 0, timer = 0, val; return (v) => { val = v; const now = performance.now(); clearTimeout(timer); if (now - last > 90) { last = now; fn(val); } else timer = setTimeout(() => { last = performance.now(); fn(val); }, 90); }; };
+  function applyTempo(v) {
+    if (v === tempo) return;
+    if (!(isPlaying() && window.liveRetime?.(() => { tempo = v; }, { drone: true }))) tempo = v;
+    try { applySpace({}); } catch {}
+  }
+  function applyKey(v) {
+    const d = v - transpose; if (!d) return;
+    const shift = (ps) => ps.map((p) => ({ ...p, notes: p.notes.map((n) => ({ ...n, m: Math.max(0, Math.min(127, n.m + d)) })) }));
+    const live = isPlaying() && window.liveRetime?.((L) => {
+      transpose = v;
+      L.ps = shift(L.ps);
+      if (L.ps0) { L.ps0 = shift(L.ps0); if (typeof voiceRoles === "function") L.roles0 = voiceRoles(L.ps0.flatMap((p) => p.notes)); }
+    }, { drone: true });
+    if (!live) transpose = v;
+    try { render(); } catch {}
+  }
+  const tempoLater = throttle(applyTempo), keyLater = throttle(applyKey);
+  function setTempo(v, now) { v = Math.round(v); $("tempo").value = v; $("tempoNum").textContent = v; now ? applyTempo(v) : tempoLater(v); }
+  function setKey(v, now) { v = Math.round(v); $("transpose").value = v; $("transposeNum").textContent = (v > 0 ? "+" : "") + v; now ? applyKey(v) : keyLater(v); }
+  if (q("#tempo")) $("tempo").oninput = (e) => setTempo(Number(e.target.value));
+  if (q("#transpose")) $("transpose").oninput = (e) => setKey(Number(e.target.value));
+  window.saTempo = setTempo; window.saKey = setKey;
+
+  // ── 工房：音符を書き換えるラボ ───────────────────────────────
+  const ws = q("section.workshop");
+  if (ws) {
+    q("#timbre")?.parentElement?.setAttribute("hidden", "");
+    timbre = "piano";
+    const head = q(".sec-head p", ws);
+    if (head) head.textContent = "音符そのものを書き換えるラボです。楽器・テンポ・キー・音量は「つくる」、自動で流れ続ける編曲は「編曲」で決めます。ここでは楽譜を持ち込み、変形や変奏で音符を書き換え、原曲と聴き比べ、動画にします。";
+    const tp = q(".transform-panel h3", ws);
+    if (tp?.firstChild?.nodeType === 3) tp.firstChild.textContent = "音符を書き換える";
+    const help = q(".transform-panel p.help", ws);
+    if (help) help.textContent = "変形は楽譜全体の形を変えます（逆行・反行・分散和音・拡大）。制約付き変奏は、1世代ごとに選んだ割合の音を1〜2半音だけ動かします（リズムは保つ）。どちらも鳴らしたまま反映されます。";
+    const go = (sel) => () => { const t = q(sel); if (t) { t.scrollIntoView({ behavior: "smooth", block: "center" }); t.classList.add("ws-flash"); setTimeout(() => t.classList.remove("ws-flash"), 1200); } };
+    const steps = [["1", "楽譜を選ぶ・持ち込む", ".archive-panel"], ["2", "音符を書き換える", ".transform-panel"], ["3", "原曲と聴き比べる", "#playCurrent"], ["4", "動画にする", ".reel-panel"]];
+    const flow = el("ol", { class: "ws-flow", "aria-label": "工房の流れ" },
+      ...steps.map(([n, label, sel]) => el("li", {}, el("button", { type: "button", onclick: go(sel) }, el("b", { text: n }), el("span", { text: label })))));
+    q(".sec-head", ws)?.after(flow);
+    // 変形・変奏・リセットも止めずに
+    const noStop = (fn) => { const s = stop; stop = () => {}; try { fn(); } finally { stop = s; } };
+    const rebuild = () => { if (isPlaying()) window.liveRebuild?.(); };
+    if (q("#transform")) $("transform").onchange = (e) => { transform = e.target.value; rebuild(); try { render(); } catch {} };
+    if (q("#mutate")) $("mutate").onclick = () => { noStop(mutate); rebuild(); };
+    if (q("#reset")) $("reset").onclick = () => {
+      seed = null; generation = 0; transform = "none";
+      $("transform").value = "none"; $("gen").textContent = "Generation 0";
+      rebuild(); try { render(); } catch {}
+    };
+    // 曲を変えたらキーの表示も戻す（loadScore → reset が移調を 0 にする）
+    window.addEventListener("score-start", () => setTimeout(() => { if (q("#transposeNum")) $("transposeNum").textContent = String(transpose); }, 0));
+  }
+
+  // ── 編曲の司令塔（旧「比べる」）─────────────────────────────
+  const cmp = view("compare");
+  if (!cmp) return;
+  for (const s of cmp.querySelectorAll("#studyPanel, section.phrase-panel")) s.hidden = true;
+  const ACC = [["keep", "そのまま"], ["spread", "分散和音"], ["block", "拍ごとの和音"], ["alberti", "アルベルティ・バス"], ["light", "軽く"]];
+  const REG = [["none", "そのまま"], ["melUp", "旋律を1オクターブ上"], ["melDown", "旋律を1オクターブ下"], ["bassDown", "低音を1オクターブ下"]];
+  const KEY = [[0, "原調"], [5, "4度上"], [7, "5度上"], [3, "短3度上"], [-2, "2度下"], [-3, "短3度下"], [-5, "4度下"]];
+  const INV = [[0, "しない"], [0.12, "ときどき"], [0.4, "よく"]];
+  const EVERY = [[1, "毎周"], [2, "2周ごと"], [4, "4周ごと"]];
+  const ALL = { acc: ACC.map((x) => x[0]), reg: REG.map((x) => x[0]), key: KEY.map((x) => x[0]), inv: 0.12, every: 1 };
+  const PRESETS = [
+    ["おまかせ", ALL],
+    ["原曲に近く", { acc: ["keep", "light"], reg: ["none", "melUp"], key: [0], inv: 0, every: 2 }],
+    ["伴奏だけ", { acc: ["spread", "block", "alberti", "light"], reg: ["none"], key: [0], inv: 0, every: 1 }],
+    ["旅する転調", { acc: ["keep"], reg: ["none"], key: [5, 7, 3, -2, -3, -5], inv: 0, every: 1 }],
+    ["大胆", { acc: ["spread", "block", "alberti", "light"], reg: ["melUp", "melDown", "bassDown"], key: [5, 7, 3, -2, -3, -5], inv: 0.4, every: 1 }],
+  ];
+  let st;
+  try { st = { ...ALL, ...JSON.parse(localStorage.getItem("sa-director") || "{}") }; } catch { st = { ...ALL }; }
+  const save = () => { try { localStorage.setItem("sa-director", JSON.stringify(st)); } catch {} };
+  const publish = () => { window.arrAllow = { acc: st.acc, reg: st.reg, key: st.key, inv: st.inv }; window.playArrange.every = st.every; };
+  publish();
+
+  const chip = (label, pressed, onclick) => el("button", { type: "button", class: "orch-chip dir-chip", "aria-pressed": String(pressed), text: label, onclick });
+  const groupsBox = el("div", { class: "dir-groups" });
+  const presetBox = el("div", { class: "dir-presets", role: "group", "aria-label": "編曲のおすすめ" });
+  const nowName = el("b", { id: "dirNow", text: "原曲" }), nowLap = el("span", { class: "dir-lap", id: "dirLap" });
+  const history = el("ol", { class: "dir-history", id: "dirHistory", "aria-label": "これまでの編曲" });
+  const onBtn = el("button", { type: "button", class: "dir-on", id: "dirOn" });
+  const nextBtn = el("button", { type: "button", class: "primary", id: "dirNext", text: "▶▶ 次の編曲へ" });
+  const origBtn = el("button", { type: "button", id: "dirOrig", text: "原曲に戻す" });
+  const holdBtn = el("button", { type: "button", id: "dirHold", text: "この編曲を固定" });
+
+  const same = (a, b) => a.length === b.length && a.every((x) => b.includes(x));
+  function renderGroups() {
+    groupsBox.textContent = "";
+    const multi = (title, key, list) => el("div", { class: "dir-group" }, el("h3", { text: title }),
+      el("div", { class: "dir-chips", role: "group", "aria-label": title }, ...list.map(([v, label]) => chip(label, st[key].includes(v), () => {
+        const on = st[key].includes(v);
+        st[key] = on ? st[key].filter((x) => x !== v) : [...st[key], v];
+        if (!st[key].length) st[key] = [list[0][0]]; // 何も無い時は「そのまま」
+        save(); publish(); renderAll();
+      }))));
+    const single = (title, key, list) => el("div", { class: "dir-group" }, el("h3", { text: title }),
+      el("div", { class: "dir-chips", role: "group", "aria-label": title }, ...list.map(([v, label]) => chip(label, st[key] === v, () => { st[key] = v; save(); publish(); renderAll(); }))));
+    groupsBox.append(multi("伴奏の形", "acc", ACC), multi("音域", "reg", REG), multi("転調", "key", KEY),
+      single("旋律の上下反転", "inv", INV), single("編曲が変わる間隔", "every", EVERY));
+  }
+  function renderPresets() {
+    presetBox.textContent = "";
+    for (const [name, p] of PRESETS) {
+      const on = same(st.acc, p.acc) && same(st.reg, p.reg) && same(st.key, p.key) && st.inv === p.inv && st.every === p.every;
+      presetBox.append(chip(name, on, () => { st = { ...p, acc: [...p.acc], reg: [...p.reg], key: [...p.key] }; save(); publish(); renderAll(); }));
+    }
+  }
+  function renderNow() {
+    const pa = window.playArrange;
+    onBtn.textContent = pa.on ? "自動編曲 ON" : "自動編曲 OFF";
+    onBtn.setAttribute("aria-pressed", String(pa.on));
+    holdBtn.setAttribute("aria-pressed", String(!!pa.hold));
+    holdBtn.textContent = pa.hold ? "固定中（解除）" : "この編曲を固定";
+    const a = window.liveArrangement?.();
+    nowName.textContent = a ? (a.label || "原曲") : "原曲";
+    nowLap.textContent = a && isPlaying() ? (a.lap + 1) + "周目" : "停止中";
+    for (const b of [nextBtn, origBtn, holdBtn]) b.disabled = !pa.on;
+  }
+  function renderAll() { renderGroups(); renderPresets(); renderNow(); }
+
+  const ensurePlay = () => { if (!isPlaying()) { q("#dockPlay")?.click(); return false; } return true; };
+  onBtn.onclick = () => {
+    const pa = window.playArrange; pa.on = !pa.on;
+    try { localStorage.setItem("sa-arrange", pa.on ? "1" : "0"); } catch {}
+    if (pa.on && !window.playLoop.on) q("#dockLoop")?.click(); // 編曲はくり返しの周ごとに出る
+    if (!pa.on) { pa.hold = false; window.arrangeNow?.("original"); }
+    renderNow();
+  };
+  nextBtn.onclick = () => { if (!ensurePlay()) { setTimeout(() => window.arrangeNow?.("next"), 900); return; } window.playArrange.hold = false; window.arrangeNow?.("next"); renderNow(); };
+  origBtn.onclick = () => { if (!ensurePlay()) return; window.arrangeNow?.("original"); renderNow(); };
+  holdBtn.onclick = () => { window.playArrange.hold = !window.playArrange.hold; renderNow(); };
+
+  const hist = [];
+  window.addEventListener("arrangement", (e) => {
+    const label = e.detail.label || "原曲";
+    if (hist[0] !== label) { hist.unshift(label); hist.length = Math.min(hist.length, 6); }
+    history.textContent = "";
+    for (const h of hist) history.append(el("li", { text: h }));
+    renderNow();
+  });
+  setInterval(() => { if (!cmp.hidden) renderNow(); }, 1000);
+
+  const sec = el("section", { class: "director", id: "director", "aria-labelledby": "directorHeading" },
+    el("div", { class: "sec-head" }, el("h2", { id: "directorHeading", text: "編曲の司令塔" }),
+      el("p", { text: "曲を最後まで鳴らすと、そこからは毎周ちがう編曲で流れ続けます（くり返し ↻ がオンの時）。ここで、どんな編曲を出してよいかを選びます。選んだ中から毎回組み合わせが変わり、直前と同じ組み合わせにはなりません。" })),
+    el("div", { class: "dir-now" },
+      el("div", { class: "dir-now-label" }, el("small", { text: "いま鳴っている編曲" }), nowName, nowLap),
+      el("div", { class: "dir-actions" }, onBtn, nextBtn, origBtn, holdBtn)),
+    el("div", { class: "dir-preset-row" }, el("h3", { text: "おすすめ" }), presetBox),
+    groupsBox,
+    el("div", { class: "dir-history-box" }, el("h3", { text: "これまでの編曲" }), history));
+  history.append(el("li", { class: "dir-empty", text: "まだありません" }));
+  cmp.prepend(sec);
+  info(sec.querySelector(".sec-head p"), sec.querySelector("#directorHeading"));
+  renderAll();
+})();
+</script>
+</body>
 </html>
