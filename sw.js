@@ -1,7 +1,7 @@
 // 一度開いたら、この端末でオフラインでも開けるようにする（SAE v0.53「一度鳴らした音を端末に保存」と同じ考え方）。
 // ページ（index.html）に楽譜・ピアノ・SAE の機材がすべて入っているので、ページだけを持てば足りる。
 // 新しい版が出ていればそちらを使い（ネットワーク優先）、つながらない時は保存した版を出す。
-const CACHE = "sound-archeology-v3";
+const CACHE = "sound-archeology-v4";
 const FILES = ["./", "./index.html", "./manifest.webmanifest", "./icon-192.png", "./icon-512.png", "./apple-touch-icon.png", "./logo.svg", "./links.html", "./home.html"];
 self.addEventListener("install", (e) => { e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES)).then(() => self.skipWaiting())); });
 self.addEventListener("activate", (e) => { e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim())); });
