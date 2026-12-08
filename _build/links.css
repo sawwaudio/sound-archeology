@@ -1,0 +1,18 @@
+:root { color-scheme: dark; --bg:#131034; --card:#221e52; --card2:#2e2a6c; --ink:#f4f3ff; --ink2:#c6c2ef; --ink3:#9b96d3; }
+* { box-sizing: border-box; }
+body { margin:0; min-height:100vh; background:var(--bg); color:var(--ink); font-family:"Zen Kaku Gothic New","Hiragino Sans","Noto Sans JP",system-ui,sans-serif; display:flex; justify-content:center; }
+main { width:100%; max-width:480px; padding:56px 20px 40px; display:flex; flex-direction:column; align-items:center; gap:14px; }
+.mark { width:112px; height:112px; border-radius:28px; background:#191640; display:grid; place-items:center; margin-bottom:6px; }
+.mark svg { width:96px; height:96px; }
+h1 { margin:0; font:700 1.7rem/1.2 "Archivo",system-ui,sans-serif; letter-spacing:.01em; }
+.lead { margin:0 0 14px; color:var(--ink2); text-align:center; line-height:1.8; }
+a.link { width:100%; min-height:64px; display:grid; grid-template-columns:44px 1fr; align-items:center; gap:14px; padding:12px 18px; border-radius:18px; background:var(--card); color:var(--ink); text-decoration:none; }
+a.link:hover, a.link:focus-visible { background:var(--card2); outline:none; }
+a.link:focus-visible { box-shadow:0 0 0 3px #2fe0c6; }
+a.link svg { width:28px; height:28px; justify-self:center; }
+a.link b { display:block; font-size:1.05rem; }
+a.link small { display:block; color:var(--ink3); font-size:.85rem; margin-top:2px; }
+a.main { background:#ff4f86; color:#191640; }
+a.main small { color:#3a1030; }
+a.main:hover, a.main:focus-visible { background:#ff6f9c; }
+footer { margin-top:22px; color:var(--ink3); font-size:.8rem; text-align:center; line-height:1.8; }

@@ -6,6 +6,9 @@ https://sawwaudio.github.io/sound-archeology/
 
 著作権の切れた楽譜を読み、録音ピアノで鳴らし、構造を変奏するWeb楽器。このリポジトリは公開サイト（ビルド済みの1ファイル）だけを置く。ソースは非公開。
 
+## サイトの多言語ページ
+home.html・links.html は 8 言語（ja・en・es・pt・de・fr・ko・zh）。日本語はリポジトリ直下、ほかは `<言語>/home.html` と `<言語>/links.html`。文言は `_build/strings.py`、見た目は `_build/home.css`・`_build/links.css` を直して `python3 _build/site_i18n.py` で生成する（`_build/` は GitHub Pages では公開されない）。
+
 ## プラン
 saww audio ecosystem と共通。FREE：聴く・聴き比べ・リールを作ってシェア／SEMI-PRO（US$5/月）：音の書き出し以外のすべて／PRO（US$9.99/月）：音の書き出し（WAV）と DAW も。アプリ内でのプラン切り替えは準備中。
 

@@ -1,0 +1,220 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Site officiel｜sound archeology — Jouez avec la sagesse du son</title>
+<meta name="description" content="Jouez avec la sagesse du son. Un instrument dans le navigateur qui joue 219 chefs-d’œuvre du domaine public avec de vrais instruments enregistrés — modifiez-les, superposez-les, faites-en des vidéos. Sans inscription.">
+<link rel="canonical" href="https://sawwaudio.github.io/sound-archeology/fr/home.html">
+<link rel="alternate" hreflang="ja" href="https://sawwaudio.github.io/sound-archeology/home.html"><link rel="alternate" hreflang="en" href="https://sawwaudio.github.io/sound-archeology/en/home.html"><link rel="alternate" hreflang="es" href="https://sawwaudio.github.io/sound-archeology/es/home.html"><link rel="alternate" hreflang="pt-BR" href="https://sawwaudio.github.io/sound-archeology/pt/home.html"><link rel="alternate" hreflang="de" href="https://sawwaudio.github.io/sound-archeology/de/home.html"><link rel="alternate" hreflang="fr" href="https://sawwaudio.github.io/sound-archeology/fr/home.html"><link rel="alternate" hreflang="ko" href="https://sawwaudio.github.io/sound-archeology/ko/home.html"><link rel="alternate" hreflang="zh-Hans" href="https://sawwaudio.github.io/sound-archeology/zh/home.html"><link rel="alternate" hreflang="x-default" href="https://sawwaudio.github.io/sound-archeology/home.html">
+<link rel="icon" href="../logo.svg"><link rel="apple-touch-icon" href="../apple-touch-icon.png"><link rel="manifest" href="../manifest.webmanifest">
+<meta property="og:title" content="sound archeology"><meta property="og:description" content="Play with sound wisdom — jouez avec la sagesse du son. Des chefs-d’œuvre joués par de vrais instruments."><meta property="og:image" content="https://sawwaudio.github.io/sound-archeology/profile-1080.png"><meta property="og:url" content="https://sawwaudio.github.io/sound-archeology/fr/home.html"><meta property="og:locale" content="fr">
+<meta name="theme-color" content="#131034">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@112,500;112,700;125,800&family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#131034;--body:#191640;--card:#221e52;--raised:#2e2a6c;--line:#3b3585;--ink:#f4f3ff;--ink2:#c6c2ef;--ink3:#9b96d3;--mel:#ff4f86;--acc:#2fe0c6;--bass:#ffbf2e;--font:"Zen Kaku Gothic New","Hiragino Sans","Noto Sans JP",system-ui,sans-serif;--disp:"Archivo","Zen Kaku Gothic New",system-ui,sans-serif}
+*{box-sizing:border-box}html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 17px/1.8 var(--font)}
+a{color:var(--ink)}
+.wrap{max-width:1120px;margin:0 auto;padding:0 24px}
+header{position:sticky;top:0;z-index:5;background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(10px);border-bottom:1px solid #ffffff10}
+header .wrap{display:flex;align-items:center;gap:20px;min-height:64px}
+.brand{display:flex;align-items:center;gap:10px;text-decoration:none;font:700 1.05rem/1 var(--disp);font-stretch:112%}
+nav{display:flex;gap:18px;margin-left:auto;flex-wrap:wrap}nav a{color:var(--ink2);text-decoration:none;font-size:.92rem}nav a:hover{color:var(--ink)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:52px;padding:0 26px;border-radius:999px;font-weight:700;text-decoration:none;border:0;cursor:pointer}
+.btn.pri{background:var(--mel);color:#191640}.btn.pri:hover{background:#ff6f9c}
+.btn.sec{background:var(--raised);color:var(--ink)}.btn.sec:hover{background:var(--line)}
+.btn:focus-visible,nav a:focus-visible{outline:3px solid var(--acc);outline-offset:3px}
+header .btn{min-height:40px;padding:0 18px;font-size:.9rem;white-space:nowrap;margin-left:auto}.brand{white-space:nowrap}nav+.btn{margin-left:0}
+.hero{padding:88px 0 56px;display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,.85fr);gap:48px;align-items:center}
+.hero h1{margin:0 0 18px;font:800 clamp(2.1rem,4.6vw,3.7rem)/1.18 var(--disp);font-stretch:125%;letter-spacing:-.01em;word-break:keep-all}
+.hero .lead{font-size:1.3rem;line-height:1.7;color:var(--ink2);margin:0 0 28px}
+.hero .row{display:flex;flex-wrap:wrap;gap:12px;margin-bottom:14px}
+.small{color:var(--ink3);font-size:.9rem}
+.phone{justify-self:center;width:min(320px,100%);aspect-ratio:9/16;border-radius:34px;overflow:hidden;background:#000;box-shadow:0 30px 80px #0008,0 0 0 1px #ffffff14}
+.phone video{width:100%;height:100%;object-fit:cover;display:block}
+.stats{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;padding:28px 0 72px}
+.stat{background:var(--card);border-radius:20px;padding:22px 18px}.stat b{display:block;font:800 2.2rem/1 var(--disp);font-stretch:112%}.stat span{color:var(--ink2);font-size:.92rem}
+section{padding:72px 0;border-top:1px solid #ffffff0d}
+h2{margin:0 0 14px;font:700 clamp(1.7rem,3.4vw,2.5rem)/1.3 var(--font)}
+.sec-lead{color:var(--ink2);max-width:720px;margin:0 0 30px}
+.split{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:40px;align-items:start}
+ul.check{list-style:none;padding:0;margin:18px 0 0;display:grid;gap:10px}ul.check li{padding-left:28px;position:relative}ul.check li::before{content:"";position:absolute;left:4px;top:.72em;width:12px;height:12px;border-radius:50%;background:var(--acc)}
+.prov{background:var(--card);border-radius:22px;padding:24px;font-size:.92rem;color:var(--ink2)}.prov b{color:var(--ink);display:block;font-size:1rem}.prov+.prov{margin-top:12px}
+.cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.card{background:var(--card);border-radius:22px;padding:26px}.card h3{margin:0 0 8px;font-size:1.15rem}.card p{margin:0;color:var(--ink2);font-size:.95rem}
+.card i{display:block;width:44px;height:8px;border-radius:4px;margin-bottom:16px}
+.ens{display:flex;flex-wrap:wrap;gap:8px;margin-top:18px}.ens span{padding:8px 14px;border-radius:999px;background:var(--raised);font-size:.9rem}
+.reels{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}
+.reel{background:#000;border-radius:24px;overflow:hidden;aspect-ratio:9/16}.reel video{width:100%;height:100%;object-fit:cover;display:block}
+.reel-cap{margin:10px 4px 0;font-size:.92rem;color:var(--ink2)}
+.social{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-top:26px}
+.social a{display:block;min-width:0;background:var(--card);border-radius:20px;padding:20px 22px;text-decoration:none}.social a:hover{background:var(--raised)}.social b{display:block}.social small{overflow-wrap:anywhere}.social small{color:var(--ink3)}
+.plans{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.plan{background:var(--card);border-radius:24px;padding:28px;display:flex;flex-direction:column;gap:6px}.plan.top{box-shadow:0 0 0 2px var(--mel)}
+.plan h3{margin:0;font:800 1rem/1 var(--disp);letter-spacing:.06em}.plan .price{font:800 2.4rem/1.1 var(--disp);margin:8px 0}.plan .price small{font:500 .95rem var(--font);color:var(--ink2)}
+.plan ul{list-style:none;padding:0;margin:8px 0 18px;display:grid;gap:8px;color:var(--ink2);font-size:.95rem}.plan .btn{margin-top:auto}
+.soon{display:inline-block;margin-left:8px;padding:1px 9px;border-radius:999px;background:var(--raised);color:var(--bass);font:700 .75rem/1.6 var(--font);vertical-align:middle}
+.badge{align-self:flex-start;background:var(--mel);color:#191640;font-size:.78rem;font-weight:700;border-radius:999px;padding:2px 10px}
+.where{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}.where div{background:var(--card);border-radius:20px;padding:22px}.where b{display:block}.where span{color:var(--ink3);font-size:.9rem}
+details{background:var(--card);border-radius:18px;padding:18px 22px}details+details{margin-top:10px}summary{cursor:pointer;font-weight:700}details p{color:var(--ink2);margin:10px 0 0}
+.cta{text-align:center;padding:96px 0}.cta .row{justify-content:center;display:flex;gap:12px;flex-wrap:wrap;margin-top:24px}
+footer{border-top:1px solid #ffffff10;padding:56px 0 40px;color:var(--ink3);font-size:.92rem}
+.cols{display:grid;grid-template-columns:1.4fr repeat(3,minmax(0,1fr));gap:24px}.cols h4{margin:0 0 10px;color:var(--ink);font-size:.95rem}.cols a{display:block;color:var(--ink2);text-decoration:none;padding:3px 0}.cols a:hover{color:var(--ink)}
+.copy{margin-top:36px;display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px}
+@media (max-width:420px){header .btn{padding:0 14px;font-size:.85rem}.brand{font-size:.95rem}}
+@media (max-width:860px){.hero,.split{grid-template-columns:1fr}.stats{grid-template-columns:repeat(2,minmax(0,1fr))}.cards,.reels,.plans,.where{grid-template-columns:1fr}.cols{grid-template-columns:repeat(2,minmax(0,1fr))}nav{display:none}.hero{padding-top:48px}}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+
+.eyebrow{margin:0 0 14px;color:var(--acc);font:800 clamp(1rem,1.6vw,1.15rem)/1.3 var(--disp);font-stretch:112%;letter-spacing:.06em}
+.eyebrow:lang(ja){font-family:var(--font);letter-spacing:.18em}
+.hero h1.motto-h{font-size:clamp(2.6rem,6.4vw,5rem);line-height:1.12;margin-bottom:22px}
+.hero h1.motto-h.long{font-size:clamp(2.2rem,4.8vw,3.9rem)}
+.hero .lead{font-size:1.08rem;line-height:1.85}
+.langsw{position:relative;flex:none}
+.langsw summary{list-style:none;display:flex;align-items:center;gap:6px;min-height:40px;padding:0 14px;border:1px solid var(--line);border-radius:999px;color:var(--ink2);font-size:.88rem;cursor:pointer;white-space:nowrap}
+.langsw summary::-webkit-details-marker{display:none}
+.langsw summary svg{width:16px;height:16px}
+.langsw[open] summary{background:var(--raised);color:var(--ink)}
+.langsw ul{position:absolute;right:0;top:calc(100% + 8px);margin:0;padding:6px;list-style:none;background:var(--card);border:1px solid var(--line);border-radius:16px;min-width:170px;box-shadow:0 18px 40px #0007;z-index:10}
+.langsw a{display:block;padding:9px 12px;border-radius:10px;color:var(--ink2);text-decoration:none;font-size:.92rem}
+.langsw a:hover{background:var(--raised);color:var(--ink)}
+.langsw a[aria-current]{color:var(--ink);background:var(--raised);font-weight:700}
+.langsw summary:focus-visible{outline:3px solid var(--acc);outline-offset:3px}
+details.langsw{background:none;padding:0;border-radius:0}details.langsw+details{margin-top:0}
+.auto{display:grid;grid-template-columns:auto minmax(0,1fr);gap:22px;align-items:center;background:linear-gradient(120deg,#221e52,#1d2a5c);border:1px solid var(--line);border-radius:24px;padding:26px 28px;margin:0 0 72px}
+.auto .ic{width:56px;height:56px;border-radius:16px;background:var(--raised);display:grid;place-items:center;color:var(--acc)}
+.auto .ic svg{width:28px;height:28px}
+.auto small{display:block;color:var(--acc);font-weight:700;letter-spacing:.08em;font-size:.82rem}
+.auto b{display:block;font-size:1.2rem;margin:2px 0 4px}
+.auto p{margin:0;color:var(--ink2);font-size:.95rem}
+.ig{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,400px);gap:40px;align-items:center;margin-top:44px;background:var(--card);border-radius:24px;padding:28px}
+.ig h3{margin:0 0 8px;font-size:1.3rem}.ig p{margin:0 0 18px;color:var(--ink2)}
+.ig .frame{border-radius:18px;overflow:hidden;background:#fff;width:100%;max-width:400px;justify-self:center}
+.ig iframe{display:block;width:100%;height:690px;border:0}
+.flang{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:22px}.flang a{color:var(--ink3);text-decoration:none;font-size:.88rem}.flang a[aria-current]{color:var(--ink)}.flang a:hover{color:var(--ink)}
+@media (max-width:860px){.ig{grid-template-columns:1fr}.auto{grid-template-columns:1fr}header .wrap{gap:10px}}
+@media (max-width:520px){header .btn.pri{display:none}}
+</style>
+</head>
+<body>
+<header><div class="wrap"><a class="brand" href="#top"><svg viewBox="0 0 64 64" aria-hidden="true" style="width:30px;height:30px"><circle cx="24" cy="42" r="10" fill="#ff4f86"/><path d="M34 41 V12" stroke="#f4f3ff" stroke-width="4.2" stroke-linecap="round"/><path d="M34 12 C42 15 47 20 46 29" stroke="#f4f3ff" stroke-width="4.2" fill="none" stroke-linecap="round"/><path d="M15.40 54.29 A15 15 0 0 1 11.71 33.40" stroke="#2fe0c6" stroke-width="2.6" fill="none" stroke-linecap="round"/><path d="M12.53 58.38 A20 20 0 0 1 7.62 30.53" stroke="#ffbf2e" stroke-width="2.6" fill="none" stroke-linecap="round"/></svg>sound archeology</a>
+<nav aria-label="Sur cette page"><a href="#features">Fonctions</a><a href="#videos">Vidéos</a><a href="#pricing">Tarifs</a><a href="#where">Où l’utiliser</a><a href="#faq">FAQ</a></nav>
+<details class="langsw"><summary aria-label="Langue"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></svg><span>Français</span></summary><ul><li><a href="../home.html" hreflang="ja" lang="ja">日本語</a></li><li><a href="../en/home.html" hreflang="en" lang="en">English</a></li><li><a href="../es/home.html" hreflang="es" lang="es">Español</a></li><li><a href="../pt/home.html" hreflang="pt-BR" lang="pt-BR">Português</a></li><li><a href="../de/home.html" hreflang="de" lang="de">Deutsch</a></li><li><a href="home.html" hreflang="fr" lang="fr" aria-current="page">Français</a></li><li><a href="../ko/home.html" hreflang="ko" lang="ko">한국어</a></li><li><a href="../zh/home.html" hreflang="zh-Hans" lang="zh-Hans">简体中文</a></li></ul></details>
+<a class="btn pri" href="../?lang=fr">Ouvrir dans le navigateur</a></div></header>
+<main id="top">
+<div class="wrap">
+<div class="hero">
+<div>
+<p class="eyebrow" lang="en">Play with sound wisdom</p>
+<h1 class="motto-h long">Jouez avec la sagesse du son</h1>
+<p class="lead">Haydn, Mozart, Satie, Debussy et chansons japonaises. 219 chefs-d’œuvre du domaine public, transmis de génération en génération, joués avec de vrais instruments enregistrés — modifiez-les, superposez-les, faites-en des vidéos.</p>
+<div class="row"><a class="btn pri" href="../?lang=fr">Ouvrir dans le navigateur</a><a class="btn sec" href="#videos">Voir les vidéos</a></div>
+<p class="small">Gratuit, sans inscription. Dans le navigateur sur iPhone, Android et ordinateur.</p>
+</div>
+<div class="phone"><video src="../media/01-haydn-emperor-strings.mp4" poster="../media/01-haydn-emperor-strings.jpg" muted loop playsinline autoplay aria-label="Quatuor « L’Empereur » de Haydn, 2e mouvement, aux cordes"></video></div>
+</div>
+<div class="stats" aria-label="En chiffres">
+<div class="stat"><b>219</b><span>œuvres (dont 83 mouvements de quatuor)</span></div>
+<div class="stat"><b>29</b><span>vrais instruments enregistrés</span></div>
+<div class="stat"><b>100</b><span>effets</span></div>
+<div class="stat"><b>3</b><span>voix, chacune avec son instrument et ses effets</span></div>
+<div class="stat"><b>6ch</b><span>looper</span></div>
+</div>
+<div class="auto" role="note"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg></div><div><small>Mises à jour automatiques</small><b>L’app s’améliore toute seule, en continu.</b><p>Nous améliorons sound archeology presque chaque jour. Les nouvelles versions arrivent automatiquement à la prochaine ouverture — rien à mettre à jour ni à réinstaller.</p></div></div>
+</div>
+
+<section id="features"><div class="wrap split">
+<div><h2>Chaque son a une origine.</h2>
+<p class="sec-lead">Uniquement des éditions du domaine public ou sous licence libre. Chaque œuvre indique son édition, son graveur et sa licence, et les crédits sont ajoutés automatiquement à l’audio et aux vidéos exportés.</p>
+<ul class="check"><li>Éditions de Mutopia Project, OpenScore et autres, consignées une à une</li><li>Vrais instruments enregistrés (VSCO-2-CE / VCSL, Salamander Grand Piano)</li><li>Les exports portent les crédits des partitions et instruments</li></ul></div>
+<div><div class="prov"><b>Haydn — Quatuor op. 76 n° 3 « L’Empereur » II</b>OpenScore String Quartets · CC0 1.0<br>Instruments : violon, alto, violoncelle (VSCO-2-CE · CC0)</div>
+<div class="prov"><b>Satie — Gymnopédie No.1</b>Mutopia Project · Evin Robertson · Public Domain<br>Instruments : hautbois, harpe, violoncelle</div>
+<div class="prov"><b>Sakura (Miyo tote)</b>« Musique populaire japonaise en notation occidentale », 1895 · Mutopia · Public Domain</div></div>
+</div></section>
+
+<section><div class="wrap">
+<h2>Un instrument pour chaque voix de la partition.</h2>
+<p class="sec-lead">Mélodie, accompagnement et basse sont séparés de la partition, chacun joué par le vrai instrument de votre choix. Choisissez un modèle d’effectif : quatuor à cordes, clavecin ou boîte à musique en un instant. Modifiez pendant la lecture — le son ne s’arrête jamais.</p>
+<div class="ens"><span>Piano</span><span>Cordes</span><span>Musique de chambre</span><span>Bois</span><span>Clavecin</span><span>Harpe et cordes</span><span>Cuivres</span><span>Pizzicato</span><span>Koto</span><span>Boîte à musique</span><span>Claviers de percussion</span></div>
+</div></section>
+
+<section><div class="wrap">
+<h2>Modifiez, superposez, créez votre œuvre.</h2>
+<div class="cards">
+<div class="card"><i style="background:var(--mel)"></i><h3>Changer seulement la mélodie ou l’accompagnement</h3><p>Comparez le même passage : original, accompagnement varié, mélodie variée. Les notes changées s’illuminent.</p></div>
+<div class="card"><i style="background:var(--acc)"></i><h3>100 effets</h3><p>Jusqu’à 8 sur le mix et sur chaque partie : mélodie, accompagnement, basse et pad. Réverb, delay, bande, granulaire, etc.</p></div>
+<div class="card"><i style="background:var(--bass)"></i><h3>Mixeur et looper</h3><p>Un mixeur par voix, un looper 6 canaux, des pads d’accords et un clavier MIDI. Un DAW à pistes arrive bientôt.</p></div>
+</div></div></section>
+
+<section id="videos"><div class="wrap">
+<h2>Regardez, écoutez.</h2>
+<p class="sec-lead">Créez des vidéos verticales dans l’app avec les instruments que vous jouez. Logo, titre et crédits inclus, prêtes à publier.</p>
+<div class="reels">
+<div><div class="reel"><video src="../media/01-haydn-emperor-strings.mp4" poster="../media/01-haydn-emperor-strings.jpg" controls playsinline preload="none"></video></div><p class="reel-cap">Haydn « L’Empereur » 2e mvt · cordes</p></div>
+<div><div class="reel"><video src="../media/02-gymnopedie1-harp.mp4" poster="../media/02-gymnopedie1-harp.jpg" controls playsinline preload="none"></video></div><p class="reel-cap">Satie, Gymnopédie n° 1 · harpe et cordes</p></div>
+<div><div class="reel"><video src="../media/04-sakura-koto.mp4" poster="../media/04-sakura-koto.jpg" controls playsinline preload="none"></video></div><p class="reel-cap">Sakura · koto</p></div>
+</div>
+<div class="ig"><div><h3>Reels sur Instagram</h3><p>Des reels créés avec sound archeology, publiés sur Instagram.</p><a class="btn sec" href="https://www.instagram.com/reel/DgrGPD-ysx4/" target="_blank" rel="noopener">Voir sur Instagram</a></div>
+<div class="frame"><iframe src="https://www.instagram.com/reel/DgrGPD-ysx4/embed/" title="Reels sur Instagram" loading="lazy" allowfullscreen scrolling="no"></iframe></div></div>
+<div class="social"><a href="https://www.youtube.com/@sawwsoundarcheology"><b>YouTube</b><small>@sawwsoundarcheology · Shorts</small></a><a href="https://www.instagram.com/saww_sound_archeology/"><b>Instagram</b><small>@saww_sound_archeology · Reels</small></a></div>
+</div></section>
+
+<section><div class="wrap">
+<h2>Pour ceux qui écoutent comme pour ceux qui créent.</h2>
+<div class="cards">
+<div class="card"><h3>Écouter</h3><p>Laissez jouer des chefs-d’œuvre aux cordes ou à la harpe. Modifiez sans interrompre ; les passages bouclent.</p></div>
+<div class="card"><h3>Créer et apprendre</h3><p>Comprenez le lien entre mélodie et accompagnement en les modifiant. Utilisez-les comme matière dans le DAW.</p></div>
+<div class="card"><h3>Faire des vidéos</h3><p>Exportez des vidéos verticales avec logo et crédits, et copiez aussi la description.</p></div>
+</div></div></section>
+
+<section id="next"><div class="wrap">
+<h2>Bientôt dans l’app.</h2>
+<p class="sec-lead">Bientôt, vous pourrez partager vos créations directement depuis sound archeology.</p>
+<div class="cards">
+<div class="card"><i style="background:var(--mel)"></i><h3>Créer et partager des reels<span class="soon">Bientôt</span></h3><p>Créez un reel vertical avec vos instruments et partagez-le depuis l’app.</p></div>
+<div class="card"><i style="background:var(--acc)"></i><h3>Axiom Vision<span class="soon">Bientôt</span></h3><p>Axiom Vision de saww audio ecosystem, aussi dans sound archeology.</p></div>
+<div class="card"><i style="background:var(--bass)"></i><h3>DAW<span class="soon">Bientôt</span></h3><p>Placez ce que vous jouez sur des pistes pour votre propre musique. Inclus dans l’offre PRO.</p></div>
+</div></div></section>
+
+<section id="pricing"><div class="wrap">
+<h2>Commencez gratuitement.</h2>
+<p class="sec-lead">Les offres sont communes avec l’app sœur saww audio ecosystem. Si vous y avez SEMI-PRO ou PRO, vous en profitez aussi dans sound archeology. Le changement d’offre dans l’app arrive bientôt ; en attendant, toutes les fonctions sont gratuites à l’essai.</p>
+<div class="plans">
+<div class="plan"><h3>FREE</h3><div class="price">$0 <small>gratuit pour toujours</small></div><ul><li>Sans compte</li><li>Jouer et comparer des chefs-d’œuvre avec de vrais instruments</li><li>Créer et partager des reels</li></ul><a class="btn sec" href="../?lang=fr">Ouvrir gratuitement</a></div>
+<div class="plan"><h3>SEMI-PRO</h3><div class="price">US$5 <small>/ mois (US$50 / an)</small></div><ul><li>Inclus avec SEMI-PRO de saww audio ecosystem</li><li>Toutes les fonctions sauf l’export audio</li><li>Toutes les œuvres, instruments, effets et Axiom Vision</li></ul><a class="btn sec" href="https://sawwaudio.github.io/audio-ecosystem/#plansSection">S’abonner dans saww audio ecosystem</a></div>
+<div class="plan top"><span class="badge">Le plus populaire</span><h3>PRO</h3><div class="price">US$9.99 <small>/ mois</small></div><ul><li>Inclus avec PRO de saww audio ecosystem</li><li>Tout SEMI-PRO</li><li>Export audio (WAV) et le DAW</li></ul><a class="btn pri" href="https://sawwaudio.github.io/audio-ecosystem/#plansSection">S’abonner dans saww audio ecosystem</a></div>
+</div></div></section>
+
+<section id="where"><div class="wrap">
+<h2>Jouez partout.</h2>
+<p class="sec-lead">Directement dans le navigateur, sans installation. Ajoutez-la à l’écran d’accueil pour l’ouvrir comme une app ; une fois ouverte, elle marche même hors connexion.</p>
+<div class="where"><div><b>Navigateur</b><span>Chrome, Edge, Safari, Firefox · sans installation</span></div><div><b>iPhone・iPad</b><span>Ouvrir dans Safari puis « Sur l’écran d’accueil »</span></div><div><b>Android</b><span>« Installer l’application » dans Chrome</span></div></div>
+</div></section>
+
+<section id="faq"><div class="wrap">
+<h2>Questions fréquentes</h2>
+<details><summary>Est-ce gratuit ?</summary><p>Oui. Sans inscription, vous pouvez jouer et comparer des chefs-d’œuvre, et créer et partager des reels. Jusqu’au lancement des offres dans l’app, toutes les fonctions sont gratuites à l’essai.</p></details>
+<details><summary>Mon abonnement saww audio ecosystem fonctionne-t-il ?</summary><p>Oui, les offres sont communes. SEMI-PRO (US$5 / mois) débloque tout sauf l’export audio ; PRO ajoute l’export audio et le DAW.</p></details>
+<details><summary>Faut-il faire des mises à jour ?</summary><p>Non. L’app s’améliore automatiquement et les nouvelles versions arrivent à la prochaine ouverture.</p></details>
+<details><summary>Ce sont de vrais instruments ?</summary><p>Oui. Le piano est un Yamaha C5 enregistré (Salamander Grand Piano) ; les autres instruments sont des enregistrements VSCO-2-CE / VCSL, transposés à chaque hauteur.</p></details>
+<details><summary>Puis-je utiliser l’audio et les vidéos exportés dans mes œuvres ?</summary><p>Oui. Les partitions sont des éditions du domaine public ou sous licence libre, et les exports portent les crédits. Les éditions CC BY-SA doivent être partagées sous la même licence lors de la publication (indiqué pour chaque édition).</p></details>
+<details><summary>Y aura-t-il d’autres œuvres ?</summary><p>Oui. Des comptines et chants scolaires japonais seront ajoutés au fur et à mesure que leurs droits sont vérifiés.</p></details>
+<details><summary>Ça marche hors connexion ?</summary><p>Une fois ouverte, la page reste sur votre appareil et s’ouvre hors ligne. Les enregistrements déjà joués sont conservés.</p></details>
+</div></section>
+
+<div class="wrap cta"><h2>Des chefs-d’œuvre sur vos instruments.</h2><p class="sec-lead" style="margin:0 auto">Sans inscription — jouez tout de suite.</p><div class="row"><a class="btn pri" href="../?lang=fr">Ouvrir dans le navigateur</a><a class="btn sec" href="links.html">Tous les liens</a></div></div>
+</main>
+<footer><div class="wrap">
+<div class="cols">
+<div><a class="brand" href="#top" style="padding:0;margin-bottom:10px"><svg viewBox="0 0 64 64" aria-hidden="true" style="width:28px;height:28px"><circle cx="24" cy="42" r="10" fill="#ff4f86"/><path d="M34 41 V12" stroke="#f4f3ff" stroke-width="4.2" stroke-linecap="round"/><path d="M34 12 C42 15 47 20 46 29" stroke="#f4f3ff" stroke-width="4.2" fill="none" stroke-linecap="round"/><path d="M15.40 54.29 A15 15 0 0 1 11.71 33.40" stroke="#2fe0c6" stroke-width="2.6" fill="none" stroke-linecap="round"/><path d="M12.53 58.38 A20 20 0 0 1 7.62 30.53" stroke="#ffbf2e" stroke-width="2.6" fill="none" stroke-linecap="round"/></svg>sound archeology</a><span lang="en">Play with sound wisdom</span> — Jouez avec la sagesse du son<br>Jouez des chefs-d’œuvre avec de vrais instruments enregistrés.</div>
+<div><h4>App</h4><a href="../?lang=fr">Ouvrir dans le navigateur</a><a href="#where">Écran d’accueil</a><a href="#pricing">Tarifs</a></div>
+<div><h4>Regarder</h4><a href="https://www.youtube.com/@sawwsoundarcheology">YouTube</a><a href="https://www.instagram.com/saww_sound_archeology/">Instagram</a><a href="links.html">Tous les liens</a></div>
+<div><h4>App sœur</h4><a href="https://sawwaudio.github.io/en/">saww audio ecosystem</a><span>Jouez les sons de la nature comme des instruments.</span></div>
+</div>
+<nav class="flang" aria-label="Langue"><a href="../home.html" hreflang="ja" lang="ja">日本語</a><a href="../en/home.html" hreflang="en" lang="en">English</a><a href="../es/home.html" hreflang="es" lang="es">Español</a><a href="../pt/home.html" hreflang="pt-BR" lang="pt-BR">Português</a><a href="../de/home.html" hreflang="de" lang="de">Deutsch</a><a href="home.html" hreflang="fr" lang="fr" aria-current="page">Français</a><a href="../ko/home.html" hreflang="ko" lang="ko">한국어</a><a href="../zh/home.html" hreflang="zh-Hans" lang="zh-Hans">简体中文</a></nav>
+<div class="copy"><span>© 2026 SAW SOUND LAB. All rights reserved.</span><span>Partitions : domaine public, CC0 et licences avec attribution　Sons : CC0, CC BY 3.0</span></div>
+</div></footer>
+</body>
+</html>
