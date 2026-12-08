@@ -197,7 +197,7 @@ def home(lang):
 <div class="phone"><video src="{p}media/01-haydn-emperor-strings.mp4" poster="{p}media/01-haydn-emperor-strings.jpg" muted loop playsinline autoplay aria-label="{a(t["hero_video_label"])}"></video></div>
 </div>
 <div class="stats" aria-label="{a(t["stats_label"])}">
-<div class="stat"><b>219</b><span>{e(t["st_songs"])}</span></div>
+<div class="stat"><b>288</b><span>{e(t["st_songs"])}</span></div>
 <div class="stat"><b>29</b><span>{e(t["st_instr"])}</span></div>
 <div class="stat"><b>100</b><span>{e(t["st_fx"])}</span></div>
 <div class="stat"><b>3</b><span>{e(t["st_voices"])}</span></div>
