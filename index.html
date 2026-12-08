@@ -8151,6 +8151,8 @@ body { padding-bottom: calc(var(--dock-h) + 36px + env(safe-area-inset-bottom));
   .appbar .logo .motto { display: none; }
   .dock { gap: 8px; }
 }
+/* 動画のプレビューは縦長なので、画面に対して大きくなりすぎないように上限を付ける */
+#listenReelResult video, #studyReelResult video, .reel-panel video, .sareel-video { display: block; width: auto !important; height: auto; max-width: min(100%, 220px) !important; max-height: min(50vh, 391px); aspect-ratio: 9 / 16; object-fit: contain; border-radius: 16px; background: #000; margin: 8px 0; }
 .info-btn { display: inline-grid; place-items: center; width: 22px !important; height: 22px !important; min-width: 0 !important; min-height: 0 !important; flex: none; margin-left: 8px; padding: 0 !important; border: 0; box-shadow: none !important; transform: none !important; border-radius: 50%; vertical-align: 0.15em;
   background: color-mix(in srgb, var(--ink-3) 22%, transparent); color: var(--ink-2); font: italic 700 13px/1 Georgia, serif; cursor: pointer; position: relative; }
 .info-btn::after { content: ""; position: absolute; inset: -11px; }
