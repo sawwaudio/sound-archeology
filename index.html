@@ -4977,6 +4977,77 @@ chooseComposer("Erik Satie");
       return true;
     });
   }
+  // ── 曲の終わりからは、その曲の編曲を流し続ける（くり返しがオンで、曲全体を鳴らしている時）──
+  // 周ごとに、伴奏の形・音域・調・旋律の変奏を組み合わせた新しい編曲にする。直前の周と同じ組み合わせにはしない。
+  // 楽譜の長さ（L.end）は変えない。声部の役割（旋律・内声・低音）は元の曲のまま note.role に残し、楽器の割り当てを保つ。
+  window.playArrange = { on: true };
+  try { const v = localStorage.getItem("sa-arrange"); if (v != null) window.playArrange.on = v === "1"; } catch {}
+  const ARR_ACC = [["spread", "伴奏を分散和音に"], ["block", "伴奏を拍ごとの和音に"], ["alberti", "伴奏をアルベルティ・バスに"], ["light", "伴奏を軽く"], ["keep", ""]];
+  const ARR_REG = [["melUp", "旋律を1オクターブ上に"], ["melDown", "旋律を1オクターブ下に"], ["bassDown", "低音を1オクターブ下に"], ["none", ""]];
+  const ARR_KEY = [[0, ""], [5, "4度上に転調"], [-2, "2度下に転調"], [3, "短3度上に転調"], [-3, "短3度下に転調"], [7, "5度上に転調"], [-5, "4度下に転調"]];
+  function arrangeParts(L, k) {
+    const rng = mulberry(hashSeed((original?.title ?? "") + ":arrange:" + k));
+    const pick = (a) => a[Math.floor(rng() * a.length)];
+    let acc, reg, key, inv, sig, tries = 0;
+    do {
+      acc = pick(ARR_ACC); reg = pick(ARR_REG); key = pick(ARR_KEY); inv = rng() < 0.12;
+      sig = acc[0] + reg[0] + key[0] + inv;
+    } while ((sig === L.arrSig || (acc[0] === "keep" && reg[0] === "none" && !key[0] && !inv)) && ++tries < 20);
+    L.arrSig = sig;
+    const roles = L.roles0, end = L.end;
+    const out = L.ps0.map((p) => {
+      const tag = (n, role) => ({ m: n.m, t: n.t, d: n.d, v: n.v, role });
+      let mel = [], inner = [], bass = [];
+      for (const n of p.notes) { const r = roles.get(n) || "inner"; (r === "melody" ? mel : r === "bass" ? bass : inner).push(tag(n, r)); }
+      // 伴奏の形
+      if (acc[0] === "spread") {
+        const all = spreadChords([...inner, ...bass], unrollStep);
+        inner = all.filter((n) => n.role !== "bass"); bass = all.filter((n) => n.role === "bass");
+      } else if (acc[0] === "block" && inner.length) {
+        inner = blockChords(inner).map((n) => tag(n, "inner"));
+      } else if (acc[0] === "alberti") {
+        const groups = new Map();
+        for (const n of [...inner, ...bass]) (groups.get(n.t) || groups.set(n.t, []).get(n.t)).push(n);
+        const keep = [];
+        for (const [t, g] of groups) {
+          const ms = [...new Set(g.map((n) => n.m))].sort((a, b) => a - b), dur = Math.min(...g.map((n) => n.d));
+          if (ms.length < 3 || dur < 1) { keep.push(...g); continue; }
+          const pat = [ms[0], ms[ms.length - 1], ms[Math.floor(ms.length / 2)], ms[ms.length - 1]];
+          for (let i = 0; i * 0.5 < dur - 1e-6; i++) keep.push({ m: pat[i % 4], t: t + i * 0.5, d: Math.min(0.5, dur - i * 0.5), role: i % 4 === 0 && g.some((n) => n.role === "bass") ? "bass" : "inner" });
+        }
+        inner = keep.filter((n) => n.role !== "bass"); bass = keep.filter((n) => n.role === "bass");
+      } else if (acc[0] === "light") {
+        inner = inner.filter((n) => Math.abs(n.t - Math.round(n.t)) < 1e-6);
+      }
+      // 音域と旋律の変奏
+      const hi = (a) => Math.max(...a.map((n) => n.m)), lo = (a) => Math.min(...a.map((n) => n.m));
+      if (inv && mel.length) mel = invertAroundFirst(mel).map((n) => ({ ...n, role: "melody" }));
+      if (reg[0] === "melUp" && mel.length && hi(mel) <= 96) mel = mel.map((n) => ({ ...n, m: n.m + 12 }));
+      if (reg[0] === "melDown" && mel.length && lo(mel) >= 52) mel = mel.map((n) => ({ ...n, m: n.m - 12 }));
+      if (reg[0] === "bassDown" && bass.length && lo(bass) >= 36) bass = bass.map((n) => ({ ...n, m: n.m - 12 }));
+      return { ...p, notes: [...mel, ...inner, ...bass] };
+    });
+    // 調：はみ出す時はオクターブで戻す
+    let shift = key[0];
+    const all = out.flatMap((p) => p.notes);
+    if (all.length && Math.max(...all.map((n) => n.m)) + shift > 108) shift -= 12;
+    if (all.length && Math.min(...all.map((n) => n.m)) + shift < 21) shift += 12;
+    for (const p of out) {
+      p.notes = p.notes
+        .filter((n) => n.t < end - 1e-6)
+        .map((n) => ({ ...n, m: Math.max(21, Math.min(108, n.m + shift)), d: Math.max(0.02, Math.min(n.d, end - n.t)) }))
+        .sort((a, b) => a.t - b.t || a.m - b.m);
+    }
+    const label = [acc[1], inv ? "旋律を上下反転" : "", reg[1], shift === key[0] ? key[1] : ""].filter(Boolean).join(" ＋ ") || "編曲";
+    return { parts: out, label };
+  }
+  function nextArrangement(L, at) {
+    if (!L.ps0) { L.ps0 = L.ps; L.roles0 = voiceRoles(L.ps.flatMap((p) => p.notes)); L.arrN = 0; }
+    const r = arrangeParts(L, ++L.arrN);
+    L.ps = r.parts;
+    const req = L.request, msg = "編曲 · " + r.label + " · 再生中";
+    setTimeout(() => { if (live === L && L.request === req) { const el = document.getElementById("playStatus"); if (el) el.textContent = msg; } }, Math.max(0, (at - L.c.currentTime) * 1000));
+  }
   function startSegment(fromBeat, at, continuing = false) {
     const L = live, c = L.c, beatDur = 60 / tempo, gen = ++liveGen;
     // 組み直し（continuing）では、今の拍より前に始まって鳴っている音を鳴らし直さない
@@ -5016,7 +5087,11 @@ chooseComposer("Erik Satie");
       if (next >= events.length && droneDone) {
         if (window.playLoop.on && !L.excerpt?.once) { // 4音の聴き比べ（動機の試聴）は1回だけ
           // くり返し：区間の終わりの時刻から、頭（区間の始まり）を続けて予約する
-          if (horizon >= segEnd - 0.05) { startSegment(L.loopFrom, Math.max(segEnd, c.currentTime + 0.02)); return; }
+          if (horizon >= segEnd - 0.05) {
+            const at2 = Math.max(segEnd, c.currentTime + 0.02);
+            if (!L.excerpt && window.playArrange.on) nextArrangement(L, at2); // 曲全体の時は、次の周を編曲にする
+            startSegment(L.loopFrom, at2); return;
+          }
         } else {
           audioStopTimer = setTimeout(() => { if (gen === liveGen) { stop(); activeBeat = L.excerpt ? L.loopFrom : 0; } }, Math.max(0, segEnd - c.currentTime) * 1000 + 320);
           return;
@@ -5906,6 +5981,26 @@ Object.assign(D,{EXACT,X,RULES,NAMES});
 
 })();
 
+
+// 編曲で流し続ける時の表示（sound archeology で追加）
+(()=>{const D=window.SA_I18N;if(!D||!D.EXACT||!D.X)return;
+const T={"編曲":["Arrangement","Arreglo","Arranjo","Arrangement","Arrangement","편곡","编曲"],
+"伴奏を分散和音に":["Accompaniment as broken chords","Acompañamiento en acordes arpegiados","Acompanhamento em acordes arpejados","Begleitung als gebrochene Akkorde","Accompagnement en accords brisés","반주를 분산 화음으로","伴奏改为分解和弦"],
+"伴奏を拍ごとの和音に":["Accompaniment in block chords","Acompañamiento en acordes plaqué","Acompanhamento em acordes em bloco","Begleitung als Blockakkorde","Accompagnement en accords plaqués","반주를 박마다 화음으로","伴奏改为每拍柱式和弦"],
+"伴奏をアルベルティ・バスに":["Accompaniment as Alberti bass","Acompañamiento en bajo de Alberti","Acompanhamento em baixo de Alberti","Begleitung als Alberti-Bass","Accompagnement en basse d’Alberti","반주를 알베르티 베이스로","伴奏改为阿尔贝蒂低音"],
+"伴奏を軽く":["Lighter accompaniment","Acompañamiento más ligero","Acompanhamento mais leve","Leichtere Begleitung","Accompagnement allégé","반주를 가볍게","伴奏更轻盈"],
+"旋律を1オクターブ上に":["Melody an octave higher","Melodía una octava más alta","Melodia uma oitava acima","Melodie eine Oktave höher","Mélodie une octave plus haut","선율을 한 옥타브 위로","旋律升高八度"],
+"旋律を1オクターブ下に":["Melody an octave lower","Melodía una octava más baja","Melodia uma oitava abaixo","Melodie eine Oktave tiefer","Mélodie une octave plus bas","선율을 한 옥타브 아래로","旋律降低八度"],
+"低音を1オクターブ下に":["Bass an octave lower","Bajo una octava más bajo","Baixo uma oitava abaixo","Bass eine Oktave tiefer","Basse une octave plus bas","저음을 한 옥타브 아래로","低音降低八度"],
+"旋律を上下反転":["Melody inverted","Melodía invertida","Melodia invertida","Melodie umgekehrt","Mélodie renversée","선율을 상하 반전","旋律上下倒影"],
+"4度上に転調":["Up a fourth","Modulado una cuarta arriba","Modulado uma quarta acima","Eine Quarte höher","Modulé une quarte plus haut","4도 위로 조옮김","上移四度转调"],
+"2度下に転調":["Down a second","Modulado una segunda abajo","Modulado uma segunda abaixo","Eine Sekunde tiefer","Modulé une seconde plus bas","2도 아래로 조옮김","下移二度转调"],
+"短3度上に転調":["Up a minor third","Modulado una tercera menor arriba","Modulado uma terça menor acima","Eine kleine Terz höher","Modulé une tierce mineure plus haut","단3도 위로 조옮김","上移小三度转调"],
+"短3度下に転調":["Down a minor third","Modulado una tercera menor abajo","Modulado uma terça menor abaixo","Eine kleine Terz tiefer","Modulé une tierce mineure plus bas","단3도 아래로 조옮김","下移小三度转调"],
+"5度上に転調":["Up a fifth","Modulado una quinta arriba","Modulado uma quinta acima","Eine Quinte höher","Modulé une quinte plus haut","5도 위로 조옮김","上移五度转调"],
+"4度下に転調":["Down a fourth","Modulado una cuarta abajo","Modulado uma quarta abaixo","Eine Quarte tiefer","Modulé une quarte plus bas","4도 아래로 조옮김","下移四度转调"]};
+const L=["es","pt","de","fr","ko","zh"];
+for(const [ja,v] of Object.entries(T)){D.EXACT[ja]=v[0];L.forEach((l,i)=>{(D.X[l]=D.X[l]||{})[v[0]]=v[i+1]})}})();
 </script>
     <script>/* src/studio-ui.js */
 // スタジオの画面：表情つまみ、ミキサー、ペダルボード、パッド、ルーパーのタブ。音は src/studio.js と src/sae-studio.js が出す。
@@ -7678,7 +7773,7 @@ function tr(s){if(!s||!JP.test(s))return s;if(cache.has(s))return cache.get(s);l
 D.tr=tr; // 辞書の規則から部分訳に使う（sound archeology で追加）
 let lang='ja';try{const q=pickLang(new URLSearchParams(location.search).get('lang'));let s=null;try{s=pickLang(localStorage.getItem(KEY))}catch(e){}lang=q||s||pickLang(navigator.language)||'en'}catch(e){lang='en'}
 // 表示する文言：日本語なら英語に直し、英語以外の言語では辞書（XL）で置き換える
-function outOf(core){const en=JP.test(core)?tr(core):core;if(lang==='en')return en;const d=XL[lang]||{};if(d[en])return d[en];const m=en.match(/^(.*?)( \(\d+\))$/);return m&&d[m[1]]?d[m[1]]+m[2]:en}
+function outOf(core){const en=JP.test(core)?tr(core):core;if(lang==='en')return en;const d=XL[lang]||{};if(d[en])return d[en];const m=en.match(/^(.*?)( \(\d+\))$/);if(m&&d[m[1]])return d[m[1]]+m[2];if(en.includes(' · ')||en.includes(' + ')){const parts=en.split(' · ').map(x=>x.split(' + ').map(y=>d[y]||y).join(' + ')).join(' · ');if(parts!==en)return parts}return en}
 function wants(core){return JP.test(core)||(lang!=='en'&&outOf(core)!==core)}
 const textRec=new Map(),attrRec=new Map(),ATTRS=['aria-label','title','placeholder'];
 const SKIP='script,style,[data-i18n-skip]',TABLES=':not(*)';
