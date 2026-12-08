@@ -5078,10 +5078,10 @@ chooseComposer("Erik Satie");
     if (!droneFeed) droneDone = true;
     // 再生の予定（テストと画面の確認用）：全体の音数と、これまでに予約した数
     window.lastPlayPlan = { total: events.length, scheduled: () => next, pitches: events.map((e) => e.m), events: () => events.map((e) => [e.m, e.at, e.dur]) };
-    const AHEAD = 1.5, EVERY = 250;
+    const EVERY = 250; // 裏に回るとタイマーが間引かれるので、その間は先読みを 20 秒に延ばす（src/background.js）
     const feed = () => {
       if (gen !== liveGen || L.request !== playbackRequest) return;
-      const horizon = c.currentTime + AHEAD;
+      const horizon = c.currentTime + (document.hidden ? 20 : 1.5);
       if (droneFeed && !droneDone) droneDone = droneFeed(horizon + 1);
       while (next < events.length && events[next].at < horizon) {
         const ev = events[next++];
@@ -6012,7 +6012,7 @@ const T={"編曲":["Arrangement","Arreglo","Arranjo","Arrangement","Arrangement"
 "五度圏":["Circle of fifths","Círculo de quintas","Círculo das quintas","Quintenzirkel","Cycle des quintes","5도권","五度圈"],
 "弦の振動":["Vibrating strings","Cuerdas vibrantes","Cordas vibrando","Schwingende Saiten","Cordes vibrantes","현의 진동","琴弦振动"]};
 const L=["es","pt","de","fr","ko","zh"];
-for(const [ja,v] of Object.entries(T)){D.EXACT[ja]=v[0];L.forEach((l,i)=>{(D.X[l]=D.X[l]||{})[v[0]]=v[i+1]})}})();
+Object.assign(T,{"聴く": ["Listen", "Escuchar", "Ouvir", "Hören", "Écouter", "듣기", "聆听"], "つくる": ["Create", "Crear", "Criar", "Gestalten", "Créer", "만들기", "创作"], "比べる": ["Compare", "Comparar", "Comparar", "Vergleichen", "Comparer", "비교", "比较"], "動画・共有": ["Video & share", "Vídeo y compartir", "Vídeo e partilha", "Video & Teilen", "Vidéo & partage", "영상·공유", "视频·分享"], "工房": ["Workshop", "Taller", "Oficina", "Werkstatt", "Atelier", "공방", "工坊"], "画面": ["Views", "Vistas", "Vistas", "Ansichten", "Vues", "화면", "视图"], "おまかせ": ["Surprise me", "Sorpréndeme", "Surpreenda-me", "Überrasch mich", "Surprends-moi", "랜덤 재생", "随机播放"], "弾き方・音律": ["Style & tuning", "Estilo y afinación", "Estilo e afinação", "Spielweise & Stimmung", "Jeu & tempérament", "연주법·음률", "演奏法·音律"], "楽譜と出典": ["Score & sources", "Partitura y fuentes", "Partitura e fontes", "Noten & Quellen", "Partition & sources", "악보와 출처", "乐谱与出处"], "クレジット・権利": ["Credits & rights","Créditos y derechos","Créditos e direitos","Credits & Rechte","Crédits & droits","크레딧·권리","致谢与权利"], "説明": ["About", "Información", "Informação", "Info", "Infos", "설명", "说明"]});for(const [ja,v] of Object.entries(T)){D.EXACT[ja]=v[0];L.forEach((l,i)=>{(D.X[l]=D.X[l]||{})[v[0]]=v[i+1]})}})();
 </script>
     <script>/* src/studio-ui.js */
 // スタジオの画面：表情つまみ、ミキサー、ペダルボード、パッド、ルーパーのタブ。音は src/studio.js と src/sae-studio.js が出す。
@@ -8112,5 +8112,287 @@ window.__i18n={set,get:()=>lang,langs:LANGS.slice(),t:tr,x:s=>{const en=JP.test(
       // 公開サイト（https）では、一度開いたらオフラインでも開けるようにする（site/sw.js）
       if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js").catch(() => {});
     </script>
+  <style>/* src/shell.css — 画面を「聴く・つくる・比べる・動画・工房」に分け、いつも1画面だけ見せる */
+.app-shell > .view { max-width: 1180px; margin: 0 auto; width: 100%; }
+.app-shell > .view[data-view="listen"] { max-width: 860px; }
+.app-shell > .view[hidden] { display: none !important; }
+.app-shell > .view > * + * { margin-top: 18px; }
+.app-shell > .view .deck, .app-shell > .view .now.device { position: static; }
+.viewtabs { display: flex; gap: 4px; padding: 4px; border-radius: 999px; background: var(--sunk); box-shadow: inset 0 0 0 1px var(--line); }
+.viewtabs button { display: flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 16px; border: 0; border-radius: 999px; background: transparent; color: var(--ink-2); font: 700 0.9rem/1 var(--font); cursor: pointer; white-space: nowrap; }
+.viewtabs button svg { width: 18px; height: 18px; flex: none; }
+.viewtabs button:hover { color: var(--ink); }
+.viewtabs button[aria-current="page"] { background: var(--raised); color: var(--ink); box-shadow: inset 0 0 0 1px var(--line); }
+.viewtabs button:focus-visible { outline: 3px solid var(--chords); outline-offset: 2px; }
+.appbar .viewtabs { margin: 0 auto; }
+.fine { margin-top: 10px; border-radius: var(--r-m); background: color-mix(in srgb, var(--sunk) 70%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--line) 60%, transparent); }
+.fine > summary { list-style: none; display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 0 16px; cursor: pointer; color: var(--ink-2); font-weight: 700; font-size: 0.92rem; }
+.fine > summary::-webkit-details-marker { display: none; }
+.fine > summary::before { content: ""; width: 8px; height: 8px; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: rotate(-45deg); transition: transform .15s; }
+.fine[open] > summary::before { transform: rotate(45deg); }
+.fine > summary small { margin-left: auto; color: var(--ink-3); font-weight: 400; font-size: 0.8rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 55%; }
+.fine > .fine-body { padding: 4px 16px 16px; }
+.dock-shuffle { flex: none; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: var(--screen-2); color: var(--screen-ink); display: grid; place-items: center; cursor: pointer; }
+.dock-shuffle svg { width: 20px; height: 20px; }
+.dock-shuffle:active { transform: scale(.94); }
+body { padding-bottom: calc(var(--dock-h) + 36px + env(safe-area-inset-bottom)); }
+@media (max-width: 1060px) {
+  .appbar .viewtabs { display: none; }
+  .viewtabs.bottom { position: fixed; z-index: 31; left: 0; right: 0; bottom: 0; border-radius: 0; padding: 6px 6px calc(6px + env(safe-area-inset-bottom)); gap: 0;
+    background: rgba(10, 8, 30, 0.94); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); box-shadow: 0 -1px 0 var(--line); justify-content: space-around; }
+  .viewtabs.bottom button { flex: 1; flex-direction: column; gap: 4px; min-height: 52px; padding: 4px 2px; font-size: 0.7rem; border-radius: 14px; }
+  .viewtabs.bottom button svg { width: 22px; height: 22px; }
+  .viewtabs.bottom button[aria-current="page"] { background: transparent; box-shadow: none; color: var(--chords); }
+  .dock { bottom: calc(72px + env(safe-area-inset-bottom)); }
+  body { padding-bottom: calc(var(--dock-h) + 100px + env(safe-area-inset-bottom)); }
+}
+@media (min-width: 1061px) { .viewtabs.bottom { display: none; } }
+@media (max-width: 600px) {
+  .appbar .logo .motto { display: none; }
+  .dock { gap: 8px; }
+}
+.info-btn { display: inline-grid; place-items: center; width: 22px !important; height: 22px !important; min-width: 0 !important; min-height: 0 !important; flex: none; margin-left: 8px; padding: 0 !important; border: 0; box-shadow: none !important; transform: none !important; border-radius: 50%; vertical-align: 0.15em;
+  background: color-mix(in srgb, var(--ink-3) 22%, transparent); color: var(--ink-2); font: italic 700 13px/1 Georgia, serif; cursor: pointer; position: relative; }
+.info-btn::after { content: ""; position: absolute; inset: -11px; }
+.info-btn[aria-expanded="true"] { background: var(--chords); color: #120f2a; }
+.info-btn:focus-visible { outline: 3px solid var(--chords); outline-offset: 2px; }
+.info-text:not(.open) { display: none !important; }
+.info-text.open { display: block; margin: 8px 0 4px; padding: 10px 14px; border-radius: var(--r-m); background: var(--sunk); color: var(--ink-2); font-size: 0.85rem; line-height: 1.6; font-weight: 400; }
+.info-bar { display: flex; justify-content: flex-end; }
+.info-bar .info-btn { margin: 0 0 4px; }
+.export-list > li > div > b { display: inline-flex; align-items: center; }
+</style>
+    <script>/* src/shell.js — 俯瞰できる画面の骨組み（sound archeology で追加）
+   - 画面を「聴く・つくる・比べる・動画・工房」の5つに分け、いつも1画面だけ見せる。下の再生バーはどの画面でも出たまま。
+   - パソコンは上のバーの中央、スマホ・タブレットは下のタブで切り替える。最後に開いた画面を覚える。
+   - 「聴く」は、細かい設定（弾き方・音律）と出典を折りたたんで、選ぶ・鳴らすだけにする。
+   - 隠れた画面の中へ scrollIntoView したら、その画面に切り替える（既存の処理がそのまま動く）。
+   - おまかせ：219曲から1曲を選んで鳴らす。スペースキーで再生／一時停止。 */
+(() => {
+  const main = document.querySelector("main.app-shell");
+  if (!main) return;
+  const q = (s) => document.querySelector(s);
+  const ICON = {
+    listen: '<path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/>',
+    make: '<path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/>',
+    compare: '<path d="M8 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h3M16 3h3a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-3M12 2v20"/>',
+    share: '<rect x="3" y="3" width="18" height="18" rx="4"/><path d="M10 8l6 4-6 4z"/>',
+    lab: '<path d="M9 3h6M10 3v6L4 19a2 2 0 0 0 1.7 3h12.6A2 2 0 0 0 20 19l-6-10V3"/><path d="M7 15h10"/>',
+  };
+  const VIEWS = [["listen", "聴く"], ["make", "つくる"], ["compare", "比べる"], ["share", "動画・共有"], ["lab", "工房"]];
+  const svg = (k) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[k]}</svg>`;
+  const parts = {
+    listen: [q("section.now.device")],
+    make: [q("#rack")],
+    compare: [q("#studyPanel"), q("section.phrase-panel")],
+    share: [q("section.export-section")],
+    lab: [q("section.workshop")],
+  };
+  const view = {};
+  for (const [id] of VIEWS) {
+    const d = document.createElement("div");
+    d.className = "view"; d.dataset.view = id; d.setAttribute("role", "region");
+    for (const el of parts[id]) if (el) d.append(el);
+    view[id] = d;
+  }
+  main.prepend(...VIEWS.map(([id]) => view[id]));
+  for (const el of main.querySelectorAll(":scope > .console")) if (!el.querySelector("section, button, select")) el.remove();
+
+  // 聴く：細かい設定と出典を折りたたむ
+  const fold = (el, label, note) => {
+    if (!el) return null;
+    const d = document.createElement("details"); d.className = "fine";
+    const s = document.createElement("summary"); s.textContent = label;
+    if (note) { const sm = document.createElement("small"); sm.dataset.i18nSkip = ""; s.append(sm); }
+    const b = document.createElement("div"); b.className = "fine-body";
+    el.replaceWith(d); b.append(el); d.append(s, b);
+    return d;
+  };
+  const styleFold = fold(q("#styleBox"), "弾き方・音律", true);
+  if (styleFold) {
+    const sm = styleFold.querySelector("summary small");
+    const sync = () => {
+      const a = q("#styleSelect"), r = q("#tuneRef"), t = q("#tuneSystem");
+      sm.textContent = [a, r, t].map((x) => x?.selectedOptions?.[0]?.textContent || "").filter(Boolean).join(" · ");
+    };
+    styleFold.addEventListener("change", sync); sync(); setTimeout(sync, 1500);
+  }
+  const src = fold(q("#activeEdition"), "楽譜と出典", false);
+  const credit = q(".device-meta > p.small.credit");
+  if (src && credit) src.querySelector(".fine-body").append(credit);
+  const satie = q("details.index-satie");
+  if (satie && view.lab) view.lab.append(satie);
+
+  // 説明文は「i」ボタンにしまう。見出しと操作だけを見せる
+  let infoN = 0;
+  const info = (textEl, anchor) => {
+    if (!textEl || !anchor || textEl.classList.contains("info-text")) return;
+    const b = document.createElement("button");
+    b.type = "button"; b.className = "info-btn"; b.textContent = "i";
+    b.setAttribute("aria-label", "説明"); b.title = "説明";
+    textEl.id ||= "saInfo" + (++infoN);
+    b.setAttribute("aria-controls", textEl.id); b.setAttribute("aria-expanded", "false");
+    textEl.classList.add("info-text");
+    b.onclick = (e) => {
+      e.preventDefault(); e.stopPropagation();
+      const open = !textEl.classList.contains("open");
+      textEl.classList.toggle("open", open); b.setAttribute("aria-expanded", String(open));
+    };
+    anchor.append(b);
+  };
+  const heads = (sel, textSel) => {
+    for (const box of document.querySelectorAll(sel)) {
+      const h = box.querySelector("h2, h3, b");
+      for (const t of box.querySelectorAll(textSel)) info(t, h);
+    }
+  };
+  heads(".sec-head", ":scope > p");
+  heads(".orch-head", ":scope > p");
+  heads(".app-shell .panel", ":scope > .panel-deck, :scope > p.help");
+  heads(".reel-panel", ":scope > p.small:first-of-type");
+  for (const li of document.querySelectorAll(".export-list > li")) {
+    const d = li.querySelector(":scope > div"); info(d?.querySelector("span"), d?.querySelector("b"));
+  }
+  for (const n of document.querySelectorAll(".rack-panel .rack-note")) {
+    const bar = document.createElement("div");
+    bar.className = "info-bar"; n.before(bar); info(n, bar);
+  }
+  const phrase = q(".phrase-panel .sec-head h2"); if (phrase) info(q("#phraseDelta"), phrase);
+  info(q(".archive-panel .catalog > p.small"), q(".archive-panel .catalog > h3"));
+  info(q("#importWarning"), q(".archive-panel .source > .sub"));
+  const dawInfo = () => info(q("#dawLauncher .dawLTxt p"), q("#dawLauncher .dawLTxt strong"));
+  dawInfo(); document.addEventListener("DOMContentLoaded", dawInfo); setTimeout(dawInfo, 0);
+  const hint = q("#exprBox .expr-hint");
+  const exprLabel = hint && [...q("#exprBox").querySelectorAll("*")].find((x) => x.children.length === 0 && x.textContent.trim() === "表情");
+  if (hint) { if (exprLabel) info(hint, exprLabel); else { const bar = document.createElement("div"); bar.className = "info-bar"; hint.before(bar); info(hint, bar); } }
+  // 下のクレジットは折りたたむ（姉妹アプリ・SNS のリンクは出したまま）
+  const foot = q("footer.site-credits");
+  if (foot) {
+    const ps = [...foot.querySelectorAll(":scope > p")].slice(1);
+    if (ps.length) {
+      const d = document.createElement("details"); d.className = "fine";
+      const sm = document.createElement("summary"); sm.textContent = "クレジット・権利";
+      const body = document.createElement("div"); body.className = "fine-body";
+      ps[0].before(d); body.append(...ps); d.append(sm, body);
+    }
+  }
+
+  // タブ
+  const makeTabs = (cls) => {
+    const nav = document.createElement("nav");
+    nav.className = "viewtabs " + cls; nav.setAttribute("aria-label", "画面");
+    for (const [id, label] of VIEWS) {
+      const b = document.createElement("button");
+      b.type = "button"; b.dataset.view = id; b.innerHTML = svg(id) + "<span></span>";
+      b.querySelector("span").textContent = label;
+      b.onclick = () => show(id, true);
+      nav.append(b);
+    }
+    return nav;
+  };
+  const top = makeTabs("top"), bottom = makeTabs("bottom");
+  const logo = q(".appbar .logo");
+  if (logo) logo.after(top); else q(".appbar")?.append(top);
+  document.body.append(bottom);
+
+  let current = null;
+  function show(id, user) {
+    if (!view[id]) id = "listen";
+    if (id === current) { if (user) scrollTo({ top: 0, behavior: "smooth" }); return; }
+    current = id;
+    for (const [k, el] of Object.entries(view)) el.hidden = k !== id;
+    for (const b of document.querySelectorAll(".viewtabs button")) {
+      if (b.dataset.view === id) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current");
+    }
+    try { localStorage.setItem("sa-view", id); } catch {}
+    if (user) scrollTo({ top: 0 });
+    // 隠れていた間に大きさが 0 だった図（地図・ミキサーなど）を描き直させる
+    requestAnimationFrame(() => window.dispatchEvent(new Event("resize")));
+  }
+  window.saView = { show, current: () => current };
+  const ownScroll = Element.prototype.scrollIntoView;
+  Element.prototype.scrollIntoView = function (...a) {
+    const v = this.closest?.(".app-shell > .view");
+    if (v && v.hidden) show(v.dataset.view);
+    return ownScroll.apply(this, a);
+  };
+  let first = "listen";
+  try { first = localStorage.getItem("sa-view") || "listen"; } catch {}
+  if (location.hash.length > 1) first = "listen"; // 共有リンクで開いた時は、まず曲を見せる
+  show(first);
+
+  // おまかせ：カタログから1曲選んで鳴らす
+  const dock = q("nav.dock");
+  function shuffle() {
+    if (typeof archiveEditions === "undefined" || typeof chooseComposer !== "function") return;
+    const pool = archiveEditions.filter((e) => e && e.id != null && e.id !== original?.catalogue?.id && (e.score || e.lazy));
+    if (!pool.length) return;
+    const item = pool[Math.floor(Math.random() * pool.length)];
+    const go = () => { if (original?.catalogue?.id === item.id) q("#openingPlay")?.click(); };
+    if (item.lazy && !item.score) {
+      const once = (ev) => { if (ev.detail === item.id) { window.removeEventListener("lazy-score", once); setTimeout(go, 30); } };
+      window.addEventListener("lazy-score", once);
+      chooseComposer(item.composer, item.id);
+    } else { chooseComposer(item.composer, item.id); setTimeout(go, 30); }
+  }
+  window.saShuffle = shuffle;
+  if (dock) {
+    const b = document.createElement("button");
+    b.type = "button"; b.className = "dock-shuffle"; b.setAttribute("aria-label", "おまかせ");
+    b.title = "おまかせ";
+    b.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/></svg>';
+    b.onclick = shuffle;
+    (q("#dockLoop") || q("#dockStop"))?.before(b);
+  }
+  try { navigator.mediaSession?.setActionHandler("nexttrack", shuffle); } catch {}
+
+  // スペースキーで再生／一時停止（文字を打っている時は除く）
+  document.addEventListener("keydown", (e) => {
+    if (e.code !== "Space" || e.repeat || e.metaKey || e.ctrlKey || e.altKey) return;
+    const t = e.target;
+    if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT|BUTTON)$/.test(t.tagName))) return;
+    if (document.documentElement.classList.contains("dawOpen") || document.querySelector("dialog[open]")) return;
+    e.preventDefault(); q("#dockPlay")?.click();
+  });
+})();
+
+/* src/background.js — 画面を閉じても・ほかのアプリに移っても鳴り続ける（sound archeology で追加）
+   - iPhone・iPad（Safari 16.4 以降）：音声セッションを「再生」にする（消音スイッチ・画面ロックで止まらない）。
+   - 再生中は無音の audio 要素を一緒に流し、OS に「音楽を再生中」と伝えて、ページが眠らないようにする。
+   - 裏に回るとタイマーが間引かれるので、再生の先読みを 1.5 秒から 20 秒に延ばす（再生の処理側）。
+   - 戻った時、止められていた音の処理（AudioContext）を再開する。 */
+(() => {
+  try { if (navigator.audioSession) navigator.audioSession.type = "playback"; } catch {}
+  const isPlaying = () => { try { return !!playing; } catch { return false; } };
+  const ctx = () => { try { return ctxAudio; } catch { return null; } };
+  // 1秒の無音 WAV（8 kHz・16 bit・モノラル）
+  const n = 8000, buf = new ArrayBuffer(44 + n * 2), v = new DataView(buf);
+  const str = (o, s) => { for (let i = 0; i < s.length; i++) v.setUint8(o + i, s.charCodeAt(i)); };
+  str(0, "RIFF"); v.setUint32(4, 36 + n * 2, true); str(8, "WAVE"); str(12, "fmt "); v.setUint32(16, 16, true);
+  v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, 8000, true); v.setUint32(28, 16000, true);
+  v.setUint16(32, 2, true); v.setUint16(34, 16, true); str(36, "data"); v.setUint32(40, n * 2, true);
+  const keep = new Audio(URL.createObjectURL(new Blob([buf], { type: "audio/wav" })));
+  keep.loop = true; keep.preload = "auto"; keep.setAttribute("playsinline", ""); keep.setAttribute("aria-hidden", "true");
+  let unlocked = false;
+  const unlock = () => {
+    if (unlocked) return;
+    unlocked = true;
+    keep.play().then(() => { if (!isPlaying()) keep.pause(); }).catch(() => { unlocked = false; });
+  };
+  for (const ev of ["pointerdown", "keydown", "touchend"]) document.addEventListener(ev, unlock, { capture: true, passive: true });
+  setInterval(() => {
+    const p = isPlaying();
+    if (p && unlocked && keep.paused) keep.play().catch(() => {});
+    else if (!p && !keep.paused) keep.pause();
+    const c = ctx();
+    if (p && c && c.state !== "running" && c.state !== "closed") c.resume().catch(() => {});
+  }, 500);
+  document.addEventListener("visibilitychange", () => {
+    const c = ctx();
+    if (!document.hidden && isPlaying() && c && c.state !== "running" && c.state !== "closed") c.resume().catch(() => {});
+  });
+  window.saBackground = { keep, unlocked: () => unlocked };
+})();
+</script>
   </body>
 </html>
