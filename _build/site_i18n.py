@@ -123,9 +123,16 @@ def head_common(lang, page, title, desc, og_desc, og_image):
             f'<link rel="canonical" href="{page_url(lang, page)}">\n{alts}\n'
             f'<link rel="icon" href="{p}logo.svg"><link rel="apple-touch-icon" href="{p}apple-touch-icon.png">'
             f'<link rel="manifest" href="{p}manifest.webmanifest">\n'
-            f'<meta property="og:title" content="sound archeology"><meta property="og:description" content="{a(og_desc)}">'
-            f'<meta property="og:image" content="{BASE}{og_image}"><meta property="og:url" content="{page_url(lang, page)}">'
-            f'<meta property="og:locale" content="{html_lang(lang).replace("-", "_")}">\n')
+            f'<meta property="og:type" content="website"><meta property="og:site_name" content="sound archeology">\n'
+            f'<meta property="og:title" content="{a(title)}"><meta property="og:description" content="{a(desc)}">\n'
+            f'<meta property="og:url" content="{page_url(lang, page)}">\n'
+            f'<meta property="og:image" content="{BASE}{og_image}"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">'
+            f'<meta property="og:image:alt" content="sound archeology — Play with sound wisdom / 音の叡智で遊ぶ">\n'
+            f'<meta property="og:locale" content="{OG_LOCALE.get(lang, lang)}"><meta name="twitter:card" content="summary_large_image">\n')
+
+
+# SAE と同じく og:locale は「言語_地域」
+OG_LOCALE = {"ja": "ja_JP", "en": "en_US", "es": "es_ES", "pt": "pt_BR", "de": "de_DE", "fr": "fr_FR", "ko": "ko_KR", "zh": "zh_CN"}
 
 
 def lang_menu(lang, page):
@@ -166,7 +173,7 @@ def home(lang):
     return f"""<!doctype html>
 <html lang="{html_lang(lang)}">
 <head>
-{head_common(lang, "home.html", t["title"], t["desc"], t["og_desc"], "profile-1080.png")}<meta name="theme-color" content="#131034">
+{head_common(lang, "home.html", t["title"], t["desc"], t["og_desc"], "og.jpg")}<meta name="theme-color" content="#131034">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@112,500;112,700;125,800&family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap" rel="stylesheet">
 <style>
@@ -305,7 +312,7 @@ def links(lang):
     return f"""<!doctype html>
 <html lang="{html_lang(lang)}">
 <head>
-{head_common(lang, "links.html", t["l_title"], t["l_desc"], t["og_desc"], "icon-512.png")}<meta name="theme-color" content="#191640">
+{head_common(lang, "links.html", t["l_title"], t["l_desc"], t["og_desc"], "og.jpg")}<meta name="theme-color" content="#191640">
 <style>
 {css}</style>
 </head>
