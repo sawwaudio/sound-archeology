@@ -777,7 +777,7 @@ html.dawOpen{overflow:hidden}
         <ul class="export-list">
           <li class="share-row"><div><b>リンクで共有</b><span>曲・聴き比べの版・表情・ミキサー・ペダル・空間を、そのままリンクに入れます。開いた人は同じ音で聴けます。</span></div><button id="shareLink" class="primary">リンクをコピー</button>
             <small id="shareStatus" role="status"></small><input id="shareField" type="text" readonly hidden aria-label="共有リンク"></li>
-          <li class="study-reel"><div><b>曲を聴く動画</b><span>いま開いている曲を、選んだ楽器のまま約40秒の縦動画（1080×1920）に。再生中なら今の位置から。ロゴと SNS 入り。</span></div><label class="reel-style">見た目 <select id="listenReelStyle"><option value="flow">流れる音</option><option value="shape">音の形</option><option value="fractal">フラクタル</option></select></label><button id="listenReel">動画をつくる</button>
+          <li class="study-reel"><div><b>曲を聴く動画</b><span>いま開いている曲を、選んだ楽器のまま約40秒の縦動画（1080×1920）に。再生中なら今の位置から。ロゴと SNS 入り。</span></div><label class="reel-style">見た目 <select id="listenReelStyle"><option value="flow">流れる音</option><option value="line">線</option><option value="water">水面の模様</option><option value="shape">音の形</option><option value="fractal">フラクタル</option><option value="attractor">アトラクタ</option><option value="kaleido">万華鏡</option><option value="wave">波形</option><option value="fifths">五度圏</option><option value="strings">弦の振動</option></select></label><button id="listenReel">動画をつくる</button>
             <small id="listenReelStatus" role="status"></small>
             <div id="listenReelResult" hidden><video id="listenReelPreview" controls playsinline></video>
               <a id="listenReelDownload">動画を保存</a> <button id="listenReelShare" hidden>動画を共有</button> <button id="listenReelCaption" type="button">説明文をコピー</button></div></li>
@@ -4089,7 +4089,11 @@ async function captureReel(reel, draw, status, name="music-archaeology-reel") {
     await ac.resume();
     await prepareInstrument(ac);
     const output=ac.createMediaStreamDestination();
-    const {droneBus, laneFor: laneOf} = await makeOutputChain(ac, output, reel.bpm || tempo);
+    // 動画に入る音をそのまま解析して、音を視覚化する見た目（線・水面・波形など）に渡す
+    const tap=ac.createGain(); tap.connect(output);
+    const an=ac.createAnalyser(); an.fftSize=2048; an.smoothingTimeConstant=0.6; tap.connect(an);
+    reel.__an=an; reel.__aud=null; reel.__viz=null;
+    const {droneBus, laneFor: laneOf} = await makeOutputChain(ac, tap, reel.bpm || tempo);
     draw(g,reel,0);
     stream=canvas.captureStream(30);
     stream.addTrack(output.stream.getAudioTracks()[0]);
@@ -4131,6 +4135,7 @@ async function captureReel(reel, draw, status, name="music-archaeology-reel") {
     if(interrupt)document.removeEventListener("visibilitychange",interrupt);
     cancelAnimationFrame(frame); if(recorder?.state==="recording")recorder.stop();
     stream?.getTracks().forEach(track=>track.stop()); if(ac)await ac.close().catch(()=>{});
+    if(reel){reel.__an=null;reel.__viz=null;}
   }
 }
 async function recordReel() {
@@ -5998,7 +6003,14 @@ const T={"編曲":["Arrangement","Arreglo","Arranjo","Arrangement","Arrangement"
 "短3度上に転調":["Up a minor third","Modulado una tercera menor arriba","Modulado uma terça menor acima","Eine kleine Terz höher","Modulé une tierce mineure plus haut","단3도 위로 조옮김","上移小三度转调"],
 "短3度下に転調":["Down a minor third","Modulado una tercera menor abajo","Modulado uma terça menor abaixo","Eine kleine Terz tiefer","Modulé une tierce mineure plus bas","단3도 아래로 조옮김","下移小三度转调"],
 "5度上に転調":["Up a fifth","Modulado una quinta arriba","Modulado uma quinta acima","Eine Quinte höher","Modulé une quinte plus haut","5도 위로 조옮김","上移五度转调"],
-"4度下に転調":["Down a fourth","Modulado una cuarta abajo","Modulado uma quarta abaixo","Eine Quarte tiefer","Modulé une quarte plus bas","4도 아래로 조옮김","下移四度转调"]};
+"4度下に転調":["Down a fourth","Modulado una cuarta abajo","Modulado uma quarta abaixo","Eine Quarte tiefer","Modulé une quarte plus bas","4도 아래로 조옮김","下移四度转调"],
+"線":["Line","Línea","Linha","Linie","Ligne","선","线条"],
+"水面の模様":["Water surface","Superficie del agua","Superfície da água","Wasseroberfläche","Surface de l’eau","수면 무늬","水面纹样"],
+"アトラクタ":["Attractor","Atractor","Atrator","Attraktor","Attracteur","어트랙터","吸引子"],
+"万華鏡":["Kaleidoscope","Caleidoscopio","Caleidoscópio","Kaleidoskop","Kaléidoscope","만화경","万花筒"],
+"波形":["Waveform","Forma de onda","Forma de onda","Wellenform","Forme d’onde","파형","波形"],
+"五度圏":["Circle of fifths","Círculo de quintas","Círculo das quintas","Quintenzirkel","Cycle des quintes","5도권","五度圈"],
+"弦の振動":["Vibrating strings","Cuerdas vibrantes","Cordas vibrando","Schwingende Saiten","Cordes vibrantes","현의 진동","琴弦振动"]};
 const L=["es","pt","de","fr","ko","zh"];
 for(const [ja,v] of Object.entries(T)){D.EXACT[ja]=v[0];L.forEach((l,i)=>{(D.X[l]=D.X[l]||{})[v[0]]=v[i+1]})}})();
 </script>
@@ -6918,8 +6930,8 @@ function drawListenReel(g, reel, time) {
   const ts = Math.min(64, tl.size);
   tl.lines.forEach((l, i) => word(l, L, 300 + 22 + ts * (i + 1) + i * 8, ts, INK, sans, 700, W - 2 * L - 130));
   const top = 640, bottom = 1240, nowX = W * 0.34, pxPerSec = 250;
-  if (reel.style === "shape" || reel.style === "fractal") {
-    (reel.style === "shape" ? drawSoundShape : drawSoundFractal)(g, reel, t, L, top - 60, W - L, bottom + 40);
+  if (REEL_VIZ[reel.style]) {
+    REEL_VIZ[reel.style](g, reel, t, L, top - 60, W - L, bottom + 40);
   } else {
   const range = Math.max(18, reel.hi - reel.lo + 4);
   const y = (m) => bottom - ((m - reel.lo + 2) / range) * (bottom - top);
@@ -7021,6 +7033,298 @@ function drawSoundFractal(g, reel, t, x0, y0, x1, y1) {
   g.save(); g.imageSmoothingEnabled = true; g.beginPath(); g.roundRect(x0, y0, x1 - x0, y1 - y0, 32); g.clip();
   g.drawImage(fractalCanvas, x0, y0, x1 - x0, y1 - y0); g.restore();
 }
+
+// ── 音を視覚化するリールの見た目（SAE のリールの「線・水面の模様・アトラクタ・万華鏡・波形」と同じ考え方）──
+// 録画中は、動画に入る音そのもの（captureReel がつないだ AnalyserNode）の波形と周波数から描く。
+// 録画の外（確認用）では、鳴っている音符から波を合成して同じ絵を描く。
+// クラシック向けに「五度圏」（和音が輪の上の図形になる）と「弦の振動」（鳴っている音が弦の定在波になる）を加えた。
+const VIZ_BG = "#131034";
+const vizHz = (m) => 440 * 2 ** ((m - 69) / 12);
+function reelAudio(reel, t) {
+  const a = reel.__an;
+  const s = reel.__aud || (reel.__aud = { w: new Float32Array(2048), f: new Uint8Array(1024), sr: 48000, low: 0, mid: 0, high: 0, rms: 0 });
+  if (a) {
+    if (s.w.length !== a.fftSize) { s.w = new Float32Array(a.fftSize); s.f = new Uint8Array(a.frequencyBinCount); }
+    a.getFloatTimeDomainData(s.w); a.getByteFrequencyData(s.f); s.sr = a.context.sampleRate;
+  } else {
+    const on = reelSounding(reel, Math.max(0, t)), all = [...on.melody, ...on.inner, ...on.bass];
+    s.w.fill(0); s.f.fill(0);
+    for (const n of all) {
+      const hz = vizHz(n.m), k = 0.4 / Math.max(1, all.length), env = Math.exp(-Math.max(0, t - n.at) * 1.2);
+      for (let i = 0; i < s.w.length; i++) s.w[i] += k * env * Math.sin(2 * Math.PI * hz * (t + i / s.sr));
+      const bin = Math.round((hz / (s.sr / 2)) * s.f.length);
+      for (let h = 1; h <= 5; h++) { const b = bin * h; if (b < s.f.length) s.f[b] = Math.max(s.f[b], (240 * env) / h); }
+    }
+  }
+  let sum = 0, pk = 0;
+  for (let i = 0; i < s.w.length; i++) { const v = s.w[i]; sum += v * v; if (Math.abs(v) > pk) pk = Math.abs(v); }
+  const band = (lo, hi) => {
+    const N = s.f.length, ny = s.sr / 2, a0 = Math.max(1, Math.floor((lo / ny) * N)), a1 = Math.min(N - 1, Math.ceil((hi / ny) * N));
+    let m = 0; for (let i = a0; i <= a1; i++) m += s.f[i]; return m / Math.max(1, a1 - a0 + 1) / 255;
+  };
+  const ease = (o, v) => o * 0.75 + v * 0.25;
+  s.peak = pk; s.rms = ease(s.rms, Math.sqrt(sum / s.w.length));
+  s.low = ease(s.low, band(40, 250)); s.mid = ease(s.mid, band(250, 2000)); s.high = ease(s.high, band(2000, 9000));
+  return s;
+}
+function vizState(reel, key, init) { const v = reel.__viz || (reel.__viz = {}); return v[key] || (v[key] = init()); }
+function vizLayer(st, w, h, name = "cv") {
+  w = Math.max(1, Math.round(w)); h = Math.max(1, Math.round(h));
+  let cv = st[name];
+  if (!cv || cv.width !== w || cv.height !== h) {
+    cv = st[name] = document.createElement("canvas"); cv.width = w; cv.height = h;
+    const c = cv.getContext("2d"); c.fillStyle = VIZ_BG; c.fillRect(0, 0, w, h);
+  }
+  return cv.getContext("2d");
+}
+function vizFade(c, a) { c.save(); c.globalCompositeOperation = "source-over"; c.globalAlpha = a; c.fillStyle = VIZ_BG; c.fillRect(0, 0, c.canvas.width, c.canvas.height); c.restore(); }
+function vizBlit(g, cv, x0, y0, w, h) {
+  g.save(); g.beginPath(); g.roundRect(x0, y0, w, h, 32); g.clip(); g.drawImage(cv, x0, y0, w, h); g.restore();
+}
+function vizMain(reel, t) {
+  const on = reelSounding(reel, Math.max(0, t));
+  const top = on.melody.length ? on.melody.reduce((a, b) => (b.m > a.m ? b : a)) : null;
+  const low = [...on.bass, ...on.inner].reduce((a, b) => (!a || b.m < a.m ? b : a), null);
+  return { on, mel: top, bass: low, all: [...on.melody, ...on.inner, ...on.bass] };
+}
+const vizNorm = (reel, m) => Math.max(0, Math.min(1, (m - reel.lo) / Math.max(1, reel.hi - reel.lo)));
+
+// 線：波形を「いま」と「4分の1周期前」の2軸で描く（位相の図）。純音は円、和音は花や結び目の形になる
+function drawVizLine(g, reel, t, x0, y0, x1, y1) {
+  const s = reelAudio(reel, t), w = x1 - x0, h = y1 - y0, st = vizState(reel, "line", () => ({ gain: 0.1 }));
+  const c = vizLayer(st, w, h);
+  vizFade(c, 0.28);
+  const { mel, all } = vizMain(reel, t);
+  const ref = mel || all[0];
+  const d = Math.max(1, Math.round(s.sr / (ref ? vizHz(ref.m) : 220) / 4));
+  st.gain = Math.max(0.015, st.gain * 0.9 + s.peak * 0.1);
+  const R = (Math.min(w, h) * 0.4) / st.gain, cx = w / 2, cy = h / 2, rot = t * 0.12, cs = Math.cos(rot), sn = Math.sin(rot);
+  const N = Math.min(s.w.length - d, 1100);
+  const stroke = (col, lw, blur, alpha, flip) => {
+    c.save(); c.globalAlpha = alpha; c.strokeStyle = col; c.lineWidth = lw;
+    c.shadowColor = col; c.shadowBlur = blur; c.lineJoin = "round"; c.beginPath();
+    for (let i = 0; i < N; i++) {
+      const a = s.w[i] * R, b = s.w[i + d] * R * flip, X = cx + a * cs - b * sn, Y = cy + a * sn + b * cs;
+      i ? c.lineTo(X, Y) : c.moveTo(X, Y);
+    }
+    c.stroke(); c.restore();
+  };
+  stroke(LISTEN_COLORS.bass, 7, 0, 0.18, -1);
+  stroke(LISTEN_COLORS.inner, 3, 0, 0.45, -1);
+  stroke(LISTEN_COLORS.melody, 2.4, 14, 0.9, 1);
+  vizBlit(g, st.cv, x0, y0, w, h);
+}
+
+// 水面の模様（サイマティクス）：丸い皿の水面の定在波 J_n(j_nk·r)·cos(nθ)。鳴っている高さで振動の型が変わる
+const VIZ_WATER = { G: 168, modes: null, cache: new Map() };
+function vizBessel(n, x) { let s = 0; const K = 48; for (let i = 0; i < K; i++) { const u = ((i + 0.5) / K) * Math.PI; s += Math.cos(n * u - x * Math.sin(u)); } return s / K; }
+function vizWaterModes() {
+  if (VIZ_WATER.modes) return VIZ_WATER.modes;
+  const modes = [];
+  for (let n = 0; n <= 7; n++) {
+    let prev = vizBessel(n, 0.01), k = 0;
+    for (let x = 0.06; x < 26 && k < 5; x += 0.06) {
+      const v = vizBessel(n, x);
+      if (x > 0.5 && Math.sign(v) !== Math.sign(prev)) { k++; modes.push([x, n, k]); }
+      prev = v;
+    }
+  }
+  modes.sort((a, b) => a[0] - b[0]);
+  return (VIZ_WATER.modes = modes.slice(1, 30)); // いちばん低い単純な形は飛ばす
+}
+function vizWaterField(md) {
+  const key = md[1] + ":" + md[2];
+  let f = VIZ_WATER.cache.get(key);
+  if (f) return f;
+  const G = VIZ_WATER.G; f = new Float32Array(G * G);
+  for (let y = 0; y < G; y++) for (let x = 0; x < G; x++) {
+    const u = (x / (G - 1)) * 2 - 1, v = (y / (G - 1)) * 2 - 1, r = Math.hypot(u, v);
+    f[y * G + x] = r > 1 ? NaN : vizBessel(md[1], md[0] * r) * Math.cos(md[1] * Math.atan2(v, u));
+  }
+  let mx = 0; for (const z of f) if (z === z && Math.abs(z) > mx) mx = Math.abs(z);
+  for (let i = 0; i < f.length; i++) if (f[i] === f[i]) f[i] /= mx || 1;
+  VIZ_WATER.cache.set(key, f);
+  return f;
+}
+function drawVizWater(g, reel, t, x0, y0, x1, y1) {
+  const s = reelAudio(reel, t), modes = vizWaterModes(), G = VIZ_WATER.G;
+  const st = vizState(reel, "water", () => ({ cur: modes[4], prev: modes[4], since: -9 }));
+  const { mel, bass } = vizMain(reel, t);
+  if (mel || bass) {
+    const m = mel ? mel.m : bass.m, pc = (bass ? bass.m : m) % 12;
+    const want = modes[Math.min(modes.length - 1, Math.floor(vizNorm(reel, m) * (modes.length - 6)) + (pc % 6))];
+    if (want !== st.cur && t - st.since > 0.35) { st.prev = st.cur; st.cur = want; st.since = t; }
+  }
+  const a = vizWaterField(st.cur), b = vizWaterField(st.prev), mix = Math.min(1, (t - st.since) / 0.5);
+  const c = vizLayer(st, G, G), img = st.img || (st.img = c.createImageData(G, G)), d = img.data;
+  const ph = Math.cos(t * 5.2), amp = 0.55 + Math.min(1.2, s.rms * 9);
+  for (let i = 0; i < G * G; i++) {
+    const za = a[i], k = i * 4;
+    if (za !== za) { d[k] = 0x13; d[k + 1] = 0x10; d[k + 2] = 0x34; d[k + 3] = 255; continue; }
+    const z = (za * mix + b[i] * (1 - mix)) * ph * amp;
+    const crest = Math.min(1, Math.abs(z) ** 1.6 * 1.4), node = Math.exp(-Math.abs(z) * 26) * 0.55;
+    d[k] = 10 + crest * 120 + node * 200; d[k + 1] = 22 + crest * 210 + node * 230; d[k + 2] = 60 + crest * 180 + node * 255; d[k + 3] = 255;
+  }
+  c.putImageData(img, 0, 0);
+  const w = x1 - x0, h = y1 - y0, S = Math.min(w, h) * 0.94, X = x0 + (w - S) / 2, Y = y0 + (h - S) / 2;
+  g.save(); g.fillStyle = "#0b0a26"; g.beginPath(); g.roundRect(x0, y0, w, h, 32); g.fill();
+  g.beginPath(); g.arc(X + S / 2, Y + S / 2, S / 2, 0, Math.PI * 2); g.clip(); g.imageSmoothingEnabled = true; g.drawImage(st.cv, X, Y, S, S); g.restore();
+  g.save(); g.strokeStyle = "rgba(244,243,255,0.35)"; g.lineWidth = 3; g.beginPath(); g.arc(X + S / 2, Y + S / 2, S / 2, 0, Math.PI * 2); g.stroke(); g.restore();
+}
+
+// アトラクタ（Clifford 型）：旋律の高さ・低音・音量で係数が漂い、形が生まれ変わる
+function drawVizAttractor(g, reel, t, x0, y0, x1, y1) {
+  const s = reelAudio(reel, t), w = (x1 - x0) / 2, h = (y1 - y0) / 2, st = vizState(reel, "attr", () => ({ x: 0.1, y: 0.1, a: -1.4, b: 1.6, c: 1.0, d: 0.7 }));
+  const c = vizLayer(st, w, h);
+  vizFade(c, 0.08);
+  const { mel, bass } = vizMain(reel, t);
+  const mn = mel ? vizNorm(reel, mel.m) : 0.5, bn = bass ? ((bass.m % 12) / 12) : 0.3;
+  const cl = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+  const tgt = { a: cl(-1.5 + 0.18 * Math.sin(t * 0.07) + (mn - 0.5) * 0.4, -1.8, -1.2), b: cl(1.6 + 0.15 * Math.cos(t * 0.05) + s.low * 0.3, 1.4, 1.9),
+    c: cl(1.05 + 0.2 * Math.sin(t * 0.09 + bn * 6.28), 0.8, 1.4), d: cl(0.75 + 0.15 * Math.cos(t * 0.11) + s.mid * 0.3, 0.5, 1.0) };
+  for (const k of "abcd") st[k] += (tgt[k] - st[k]) * 0.06;
+  const sc = Math.min(w, h) / 5.2, cx = w / 2, cy = h / 2, N = 9000;
+  c.save(); c.globalCompositeOperation = "lighter";
+  const cols = [LISTEN_COLORS.inner, LISTEN_COLORS.melody, LISTEN_COLORS.bass];
+  const alpha = 0.12 + Math.min(0.3, s.rms * 3);
+  let { x, y } = st;
+  for (let p = 0; p < 3; p++) {
+    c.fillStyle = cols[p]; c.globalAlpha = alpha * (p === 1 ? 1 : 0.7);
+    for (let i = 0; i < N / 3; i++) {
+      const nx = Math.sin(st.a * y) + st.c * Math.cos(st.a * x), ny = Math.sin(st.b * x) + st.d * Math.cos(st.b * y);
+      x = nx; y = ny; c.fillRect(cx + x * sc, cy + y * sc, 1, 1);
+    }
+  }
+  c.restore(); st.x = x; st.y = y;
+  vizBlit(g, st.cv, x0, y0, x1 - x0, y1 - y0);
+}
+
+// 万華鏡：鳴っている音を、高さ＝半径・音名＝角度の光にして、16 枚の鏡で折り返す
+function drawVizKaleido(g, reel, t, x0, y0, x1, y1) {
+  const s = reelAudio(reel, t), w = x1 - x0, h = y1 - y0, R = Math.min(w, h) * 0.5, SEG = 16, ang = (Math.PI * 2) / SEG;
+  const st = vizState(reel, "kal", () => ({}));
+  const src = vizLayer(st, R, R, "src");
+  vizFade(src, 0.12);
+  const { all } = vizMain(reel, t);
+  src.save(); src.globalCompositeOperation = "lighter";
+  for (const n of all) {
+    const r = R * (0.12 + 0.84 * vizNorm(reel, n.m)), th = (((n.m % 12) / 12) * ang) * 0.98;
+    const age = Math.max(0, t - n.at), size = (n.role === "melody" ? 26 : n.role === "bass" ? 34 : 18) * (0.6 + 0.6 * Math.exp(-age * 2)) * (0.8 + s.rms * 4);
+    const col = LISTEN_COLORS[n.role] || LISTEN_COLORS.inner, X = r * Math.cos(th), Y = r * Math.sin(th);
+    const gr = src.createRadialGradient(X, Y, 0, X, Y, size);
+    gr.addColorStop(0, col); gr.addColorStop(1, "rgba(0,0,0,0)");
+    src.globalAlpha = 0.8; src.fillStyle = gr; src.beginPath(); src.arc(X, Y, size, 0, Math.PI * 2); src.fill();
+  }
+  // 周波数の帯を同心の弧に
+  const bands = 24;
+  for (let i = 0; i < bands; i++) {
+    const v = s.f[Math.floor(2 + (i / bands) ** 2 * (s.f.length * 0.4))] / 255;
+    if (v < 0.08) continue;
+    src.globalAlpha = v * 0.5; src.strokeStyle = i % 3 === 0 ? LISTEN_COLORS.bass : i % 3 === 1 ? LISTEN_COLORS.inner : "#f4f3ff";
+    src.lineWidth = 2 + v * 4; src.beginPath(); src.arc(0, 0, R * (0.1 + 0.88 * (i / bands)), 0, ang * v); src.stroke();
+  }
+  src.restore();
+  g.save(); g.fillStyle = VIZ_BG; g.beginPath(); g.roundRect(x0, y0, w, h, 32); g.fill(); g.clip();
+  g.translate(x0 + w / 2, y0 + h / 2); g.rotate(t * 0.08);
+  for (let k = 0; k < SEG; k++) {
+    g.save(); g.rotate(k * ang); if (k % 2) { g.rotate(ang); g.scale(1, -1); }
+    g.beginPath(); g.moveTo(0, 0); g.arc(0, 0, R, 0, ang + 0.004); g.closePath(); g.clip();
+    g.drawImage(st.src, 0, 0); g.restore();
+  }
+  g.restore();
+}
+
+// 波形：いまの音の波（オシロスコープ）と、周波数の帯（対数の高さ）
+function drawVizWave(g, reel, t, x0, y0, x1, y1) {
+  const s = reelAudio(reel, t), w = x1 - x0, h = y1 - y0, st = vizState(reel, "wave", () => ({ gain: 0.1 }));
+  st.gain = Math.max(0.02, st.gain * 0.9 + s.peak * 0.1);
+  g.save(); g.fillStyle = VIZ_BG; g.beginPath(); g.roundRect(x0, y0, w, h, 32); g.fill(); g.clip();
+  const mid = y0 + h * 0.4, amp = (h * 0.28) / st.gain;
+  // ゼロ交差から描いて、波が止まって見えるようにする
+  let z = 0; for (let i = 1; i < s.w.length / 2; i++) if (s.w[i - 1] < 0 && s.w[i] >= 0) { z = i; break; }
+  const N = Math.min(1200, s.w.length - z);
+  const line = (col, lw, blur, alpha) => {
+    g.save(); g.globalAlpha = alpha; g.strokeStyle = col; g.lineWidth = lw; g.shadowColor = col; g.shadowBlur = blur; g.beginPath();
+    for (let i = 0; i < N; i++) { const X = x0 + 30 + (i / (N - 1)) * (w - 60), Y = mid - s.w[z + i] * amp; i ? g.lineTo(X, Y) : g.moveTo(X, Y); }
+    g.stroke(); g.restore();
+  };
+  line(LISTEN_COLORS.inner, 10, 0, 0.15); line(LISTEN_COLORS.inner, 4, 18, 0.5); line("#f4f3ff", 2, 10, 0.95);
+  const B = 64, base = y0 + h - 40, maxH = h * 0.26, bw = (w - 60) / B;
+  for (let i = 0; i < B; i++) {
+    const f0 = 40 * (9000 / 40) ** (i / B), bin = Math.min(s.f.length - 1, Math.round((f0 / (s.sr / 2)) * s.f.length));
+    const v = s.f[bin] / 255, hh = Math.max(3, v * maxH);
+    g.fillStyle = i < B * 0.25 ? LISTEN_COLORS.bass : i < B * 0.6 ? LISTEN_COLORS.melody : LISTEN_COLORS.inner;
+    g.globalAlpha = 0.35 + v * 0.65; g.beginPath(); g.roundRect(x0 + 30 + i * bw, base - hh, Math.max(2, bw - 3), hh, 3); g.fill();
+  }
+  g.restore();
+}
+
+// 五度圏：鳴っている音名を五度の輪に置き、同時に鳴る音を結ぶ。和音は図形に、転調は図形の回転に見える
+const VIZ_FIFTHS = [0, 7, 2, 9, 4, 11, 6, 1, 8, 3, 10, 5], VIZ_FIFTH_NAMES = ["C", "G", "D", "A", "E", "B", "F♯", "C♯", "A♭", "E♭", "B♭", "F"];
+function drawVizFifths(g, reel, t, x0, y0, x1, y1) {
+  const s = reelAudio(reel, t), w = x1 - x0, h = y1 - y0, cx = x0 + w / 2, cy = y0 + h / 2, R = Math.min(w, h) * 0.38;
+  const st = vizState(reel, "fifths", () => ({ hist: [], last: "" }));
+  const { on, all } = vizMain(reel, t);
+  const pos = (pc) => { const k = VIZ_FIFTHS.indexOf(((pc % 12) + 12) % 12), a = -Math.PI / 2 + (k / 12) * Math.PI * 2; return [cx + R * Math.cos(a), cy + R * Math.sin(a)]; };
+  const pcs = [...new Set(all.map((n) => n.m % 12))].sort((a, b) => VIZ_FIFTHS.indexOf(a) - VIZ_FIFTHS.indexOf(b));
+  const key = pcs.join(",");
+  if (key && key !== st.last) { st.hist.push({ pcs, at: t }); st.last = key; if (st.hist.length > 40) st.hist.shift(); }
+  g.save(); g.fillStyle = VIZ_BG; g.beginPath(); g.roundRect(x0, y0, w, h, 32); g.fill();
+  g.strokeStyle = "rgba(244,243,255,0.08)"; g.lineWidth = 2; g.beginPath(); g.arc(cx, cy, R, 0, Math.PI * 2); g.stroke();
+  for (const hs of st.hist) {
+    const age = t - hs.at; if (age > 4 || hs.pcs.length < 2) continue;
+    g.globalAlpha = 0.28 * (1 - age / 4); g.strokeStyle = LISTEN_COLORS.inner; g.lineWidth = 2;
+    g.beginPath(); hs.pcs.forEach((pc, i) => { const [X, Y] = pos(pc); i ? g.lineTo(X, Y) : g.moveTo(X, Y); }); g.closePath(); g.stroke();
+  }
+  g.globalAlpha = 1;
+  if (pcs.length > 1) {
+    g.save(); g.fillStyle = "rgba(47,224,198,0.12)"; g.strokeStyle = LISTEN_COLORS.inner; g.lineWidth = 4; g.shadowColor = LISTEN_COLORS.inner; g.shadowBlur = 24;
+    g.beginPath(); pcs.forEach((pc, i) => { const [X, Y] = pos(pc); i ? g.lineTo(X, Y) : g.moveTo(X, Y); }); g.closePath(); g.fill(); g.stroke(); g.restore();
+  }
+  g.font = "700 40px \"Archivo\",system-ui,sans-serif"; g.textAlign = "center"; g.textBaseline = "middle";
+  VIZ_FIFTHS.forEach((pc, k) => {
+    const a = -Math.PI / 2 + (k / 12) * Math.PI * 2, lit = pcs.includes(pc);
+    g.fillStyle = lit ? "#f4f3ff" : "rgba(198,194,239,0.35)";
+    g.fillText(VIZ_FIFTH_NAMES[k], cx + (R + 64) * Math.cos(a), cy + (R + 64) * Math.sin(a));
+  });
+  for (const role of ["bass", "inner", "melody"]) for (const n of on[role]) {
+    const [X, Y] = pos(n.m % 12), age = Math.max(0, t - n.at), r = (role === "melody" ? 26 : role === "bass" ? 30 : 18) * (0.75 + 0.5 * Math.exp(-age * 3)) * (0.9 + s.rms * 3);
+    g.save(); g.fillStyle = LISTEN_COLORS[role]; g.shadowColor = LISTEN_COLORS[role]; g.shadowBlur = 30; g.beginPath(); g.arc(X, Y, r, 0, Math.PI * 2); g.fill(); g.restore();
+  }
+  const bass = on.bass[0] || on.inner.reduce((a, b) => (!a || b.m < a.m ? b : a), null);
+  if (bass) { g.fillStyle = LISTEN_COLORS.bass; g.font = "800 96px \"Archivo\",system-ui,sans-serif"; g.fillText(VIZ_FIFTH_NAMES[VIZ_FIFTHS.indexOf(bass.m % 12)], cx, cy); }
+  g.textAlign = "left"; g.textBaseline = "alphabetic"; g.restore();
+}
+
+// 弦の振動：鳴っている音を、高さの位置に張った弦の定在波として描く。鳴り始めに大きく震え、余韻とともに静まる
+function drawVizStrings(g, reel, t, x0, y0, x1, y1) {
+  const s = reelAudio(reel, t), w = x1 - x0, h = y1 - y0;
+  const st = vizState(reel, "str", () => ({ pitches: [...new Set(reel.notes.map((n) => n.m))].sort((a, b) => a - b) }));
+  const yOf = (m) => y0 + h - 50 - vizNorm(reel, m) * (h - 100);
+  g.save(); g.fillStyle = VIZ_BG; g.beginPath(); g.roundRect(x0, y0, w, h, 32); g.fill(); g.clip();
+  g.strokeStyle = "rgba(244,243,255,0.06)"; g.lineWidth = 2;
+  for (const m of st.pitches) { const Y = yOf(m); g.beginPath(); g.moveTo(x0 + 40, Y); g.lineTo(x1 - 40, Y); g.stroke(); }
+  const L = x0 + 40, Wd = w - 80, cols = 160;
+  const strings = reel.notes.filter((n) => t >= n.at - 0.02 && t < n.at + n.dur + 0.8);
+  for (const n of strings) {
+    const age = Math.max(0, t - n.at), rel = Math.max(0, t - (n.at + n.dur));
+    const A = Math.min(80, h / 9) * (n.v ?? 0.75) * (0.3 + 0.7 * Math.exp(-age * 0.9)) * Math.exp(-rel * 3) * (0.85 + s.rms * 3);
+    if (A < 0.4) continue;
+    const Y = yOf(n.m), nu = 1.5 + (n.m % 12) * 0.35, col = LISTEN_COLORS[n.role] || LISTEN_COLORS.inner;
+    g.save(); g.strokeStyle = col; g.lineWidth = n.role === "melody" ? 4 : 3; g.shadowColor = col; g.shadowBlur = 20; g.globalAlpha = 0.95;
+    g.beginPath();
+    for (let i = 0; i <= cols; i++) {
+      const x = i / cols;
+      let yy = 0; for (let k = 1; k <= 4; k++) yy += (Math.sin(k * Math.PI * x) * Math.cos(2 * Math.PI * k * nu * t + k)) / (k * k);
+      const X = L + x * Wd, YY = Y + yy * A; i ? g.lineTo(X, YY) : g.moveTo(X, YY);
+    }
+    g.stroke(); g.restore();
+  }
+  g.restore();
+}
+
+const REEL_VIZ = { shape: drawSoundShape, fractal: drawSoundFractal, line: drawVizLine, water: drawVizWater, attractor: drawVizAttractor,
+  kaleido: drawVizKaleido, wave: drawVizWave, fifths: drawVizFifths, strings: drawVizStrings };
 
 // 投稿の説明欄（Instagram・YouTube 共通）。帰属表示を必ず入れる（SAE と同じ）
 function listenCaption(reel) {
