@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>公式サイト｜sound archeology — 人がずっと良いと思ってきた音を、記録して、鳴らす</title>
+<meta name="description" content="著作権の切れた名曲175曲を、実際に録音された楽器の音で鳴らし、変えて、重ねて、動画にできる楽器アプリ。登録なし・ブラウザーですぐ。">
+<meta name="theme-color" content="#131034">
+<link rel="icon" href="logo.svg"><link rel="apple-touch-icon" href="apple-touch-icon.png"><link rel="manifest" href="manifest.webmanifest">
+<meta property="og:title" content="sound archeology"><meta property="og:description" content="人がずっと良いと思ってきた音を、記録して、鳴らす。"><meta property="og:image" content="profile-1080.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@112,500;112,700;125,800&family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#131034;--body:#191640;--card:#221e52;--raised:#2e2a6c;--line:#3b3585;--ink:#f4f3ff;--ink2:#c6c2ef;--ink3:#9b96d3;--mel:#ff4f86;--acc:#2fe0c6;--bass:#ffbf2e;--font:"Zen Kaku Gothic New","Hiragino Sans","Noto Sans JP",system-ui,sans-serif;--disp:"Archivo","Zen Kaku Gothic New",system-ui,sans-serif}
+*{box-sizing:border-box}html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 17px/1.8 var(--font)}
+a{color:var(--ink)}
+.wrap{max-width:1120px;margin:0 auto;padding:0 24px}
+header{position:sticky;top:0;z-index:5;background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(10px);border-bottom:1px solid #ffffff10}
+header .wrap{display:flex;align-items:center;gap:20px;min-height:64px}
+.brand{display:flex;align-items:center;gap:10px;text-decoration:none;font:700 1.05rem/1 var(--disp);font-stretch:112%}
+nav{display:flex;gap:18px;margin-left:auto;flex-wrap:wrap}nav a{color:var(--ink2);text-decoration:none;font-size:.92rem}nav a:hover{color:var(--ink)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:52px;padding:0 26px;border-radius:999px;font-weight:700;text-decoration:none;border:0;cursor:pointer}
+.btn.pri{background:var(--mel);color:#191640}.btn.pri:hover{background:#ff6f9c}
+.btn.sec{background:var(--raised);color:var(--ink)}.btn.sec:hover{background:var(--line)}
+.btn:focus-visible,nav a:focus-visible{outline:3px solid var(--acc);outline-offset:3px}
+header .btn{min-height:40px;padding:0 18px;font-size:.9rem;white-space:nowrap;margin-left:auto}.brand{white-space:nowrap}nav+.btn{margin-left:0}
+.hero{padding:88px 0 56px;display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,.85fr);gap:48px;align-items:center}
+.hero h1{margin:0 0 18px;font:800 clamp(2.1rem,4.6vw,3.7rem)/1.18 var(--disp);font-stretch:125%;letter-spacing:-.01em;word-break:keep-all}
+.hero .lead{font-size:1.3rem;line-height:1.7;color:var(--ink2);margin:0 0 28px}
+.hero .row{display:flex;flex-wrap:wrap;gap:12px;margin-bottom:14px}
+.small{color:var(--ink3);font-size:.9rem}
+.phone{justify-self:center;width:min(320px,100%);aspect-ratio:9/16;border-radius:34px;overflow:hidden;background:#000;box-shadow:0 30px 80px #0008,0 0 0 1px #ffffff14}
+.phone video{width:100%;height:100%;object-fit:cover;display:block}
+.stats{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;padding:28px 0 72px}
+.stat{background:var(--card);border-radius:20px;padding:22px 18px}.stat b{display:block;font:800 2.2rem/1 var(--disp);font-stretch:112%}.stat span{color:var(--ink2);font-size:.92rem}
+section{padding:72px 0;border-top:1px solid #ffffff0d}
+h2{margin:0 0 14px;font:700 clamp(1.7rem,3.4vw,2.5rem)/1.3 var(--font)}
+.sec-lead{color:var(--ink2);max-width:720px;margin:0 0 30px}
+.split{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:40px;align-items:start}
+ul.check{list-style:none;padding:0;margin:18px 0 0;display:grid;gap:10px}ul.check li{padding-left:28px;position:relative}ul.check li::before{content:"";position:absolute;left:4px;top:.72em;width:12px;height:12px;border-radius:50%;background:var(--acc)}
+.prov{background:var(--card);border-radius:22px;padding:24px;font-size:.92rem;color:var(--ink2)}.prov b{color:var(--ink);display:block;font-size:1rem}.prov+.prov{margin-top:12px}
+.cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.card{background:var(--card);border-radius:22px;padding:26px}.card h3{margin:0 0 8px;font-size:1.15rem}.card p{margin:0;color:var(--ink2);font-size:.95rem}
+.card i{display:block;width:44px;height:8px;border-radius:4px;margin-bottom:16px}
+.ens{display:flex;flex-wrap:wrap;gap:8px;margin-top:18px}.ens span{padding:8px 14px;border-radius:999px;background:var(--raised);font-size:.9rem}
+.reels{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}
+.reel{background:#000;border-radius:24px;overflow:hidden;aspect-ratio:9/16}.reel video{width:100%;height:100%;object-fit:cover;display:block}
+.reel-cap{margin:10px 4px 0;font-size:.92rem;color:var(--ink2)}
+.social{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-top:26px}
+.social a{display:block;min-width:0;background:var(--card);border-radius:20px;padding:20px 22px;text-decoration:none}.social a:hover{background:var(--raised)}.social b{display:block}.social small{overflow-wrap:anywhere}.social small{color:var(--ink3)}
+.plans{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.plan{background:var(--card);border-radius:24px;padding:28px;display:flex;flex-direction:column;gap:6px}.plan.top{box-shadow:0 0 0 2px var(--mel)}
+.plan h3{margin:0;font:800 1rem/1 var(--disp);letter-spacing:.06em}.plan .price{font:800 2.4rem/1.1 var(--disp);margin:8px 0}.plan .price small{font:500 .95rem var(--font);color:var(--ink2)}
+.plan ul{list-style:none;padding:0;margin:8px 0 18px;display:grid;gap:8px;color:var(--ink2);font-size:.95rem}.plan .btn{margin-top:auto}
+.badge{align-self:flex-start;background:var(--mel);color:#191640;font-size:.78rem;font-weight:700;border-radius:999px;padding:2px 10px}
+.where{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}.where div{background:var(--card);border-radius:20px;padding:22px}.where b{display:block}.where span{color:var(--ink3);font-size:.9rem}
+details{background:var(--card);border-radius:18px;padding:18px 22px}details+details{margin-top:10px}summary{cursor:pointer;font-weight:700}details p{color:var(--ink2);margin:10px 0 0}
+.cta{text-align:center;padding:96px 0}.cta .row{justify-content:center;display:flex;gap:12px;flex-wrap:wrap;margin-top:24px}
+footer{border-top:1px solid #ffffff10;padding:56px 0 40px;color:var(--ink3);font-size:.92rem}
+.cols{display:grid;grid-template-columns:1.4fr repeat(3,minmax(0,1fr));gap:24px}.cols h4{margin:0 0 10px;color:var(--ink);font-size:.95rem}.cols a{display:block;color:var(--ink2);text-decoration:none;padding:3px 0}.cols a:hover{color:var(--ink)}
+.copy{margin-top:36px;display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px}
+@media (max-width:420px){header .btn{padding:0 14px;font-size:.85rem}.brand{font-size:.95rem}}
+@media (max-width:860px){.hero,.split{grid-template-columns:1fr}.stats{grid-template-columns:repeat(2,minmax(0,1fr))}.cards,.reels,.plans,.where{grid-template-columns:1fr}.cols{grid-template-columns:repeat(2,minmax(0,1fr))}nav{display:none}.hero{padding-top:48px}}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+<header><div class="wrap"><a class="brand" href="#top"><svg viewBox="0 0 64 64" aria-hidden="true" style="width:30px;height:30px"><circle cx="24" cy="42" r="10" fill="#ff4f86"/><path d="M34 41 V12" stroke="#f4f3ff" stroke-width="4.2" stroke-linecap="round"/>
+<path d="M34 12 C42 15 47 20 46 29" stroke="#f4f3ff" stroke-width="4.2" fill="none" stroke-linecap="round"/><path d="M15.40 54.29 A15 15 0 0 1 11.71 33.40" stroke="#2fe0c6" stroke-width="2.6" fill="none" stroke-linecap="round"/><path d="M12.53 58.38 A20 20 0 0 1 7.62 30.53" stroke="#ffbf2e" stroke-width="2.6" fill="none" stroke-linecap="round"/></svg>sound archeology</a>
+<nav aria-label="ページ内"><a href="#features">できること</a><a href="#videos">動画</a><a href="#pricing">料金</a><a href="#where">使う場所</a><a href="#faq">よくある質問</a></nav>
+<a class="btn pri" href="./">ブラウザーで開く</a></div></header>
+<main id="top">
+<div class="wrap">
+<div class="hero">
+<div>
+<h1>人がずっと良いと<br>思ってきた音を、<br>記録して、鳴らす。</h1>
+<p class="lead">ハイドン、モーツァルト、サティ、ドビュッシー、日本の歌。著作権の切れた名曲 219 曲を、実際に録音された楽器の音で鳴らし、変えて、重ねて、動画にする楽器です。</p>
+<div class="row"><a class="btn pri" href="./">ブラウザーで開く</a><a class="btn sec" href="#videos">動画を見る</a></div>
+<p class="small">無料・登録なし。iPhone・Android・パソコンのブラウザーで。</p>
+</div>
+<div class="phone"><video src="media/01-haydn-emperor-strings.mp4" poster="media/01-haydn-emperor-strings.jpg" muted loop playsinline autoplay aria-label="ハイドン「皇帝」第2楽章を弦楽で鳴らした動画"></video></div>
+</div>
+<div class="stats" aria-label="数字で見る">
+<div class="stat"><b>219</b><span>曲（四重奏 83 楽章を含む）</span></div>
+<div class="stat"><b>29</b><span>種の実録の楽器</span></div>
+<div class="stat"><b>100</b><span>種類のエフェクター</span></div>
+<div class="stat"><b>3</b><span>声部ごとに楽器と加工</span></div>
+<div class="stat"><b>6ch</b><span>ルーパー</span></div>
+</div>
+</div>
+
+<section id="features"><div class="wrap split">
+<div><h2>どの音にも、出どころがある。</h2>
+<p class="sec-lead">楽譜はパブリックドメインかオープンなライセンスの版だけ。どの曲にも、版・浄書者・ライセンスを表示し、書き出した音と動画のクレジットにも自動で入ります。</p>
+<ul class="check"><li>Mutopia Project・OpenScore ほかの版を、版ごとに記録</li><li>楽器は実録音（VSCO-2-CE / VCSL・Salamander Grand Piano）</li><li>書き出すと、使った楽譜と楽器のクレジットが付く</li></ul></div>
+<div><div class="prov"><b>Haydn — String Quartet Op.76 No.3「皇帝」II</b>OpenScore String Quartets · CC0 1.0<br>楽器：ヴァイオリン・ヴィオラ・チェロ（VSCO-2-CE · CC0）</div>
+<div class="prov"><b>Satie — Gymnopédie No.1</b>Mutopia Project · Evin Robertson · Public Domain<br>楽器：オーボエ・ハープ・チェロ</div>
+<div class="prov"><b>さくら（見よとて）</b>『西洋楽譜日本俗曲集』1895 · Mutopia · Public Domain</div></div>
+</div></section>
+
+<section><div class="wrap">
+<h2>楽譜から、声部ごとに楽器を選ぶ。</h2>
+<p class="sec-lead">旋律・伴奏・低音を楽譜から分けて、それぞれを好きな実録の楽器で。編成のひな形を選べば一瞬で弦楽四重奏にも、チェンバロにも、オルゴールにもなります。鳴らしたまま変えても、音は止まりません。</p>
+<div class="ens"><span>ピアノ</span><span>弦楽</span><span>室内楽</span><span>木管</span><span>チェンバロ</span><span>ハープと弦</span><span>金管</span><span>ピチカート</span><span>琴の調べ</span><span>オルゴール</span><span>鍵盤打楽器</span></div>
+</div></section>
+
+<section><div class="wrap">
+<h2>変えて、重ねて、作品にする。</h2>
+<div class="cards">
+<div class="card"><i style="background:var(--mel)"></i><h3>旋律だけ、伴奏だけを変える</h3><p>同じ一節を「原曲」「伴奏だけ変奏」「旋律だけ変奏」で聴き比べ。変わった音が光ります。</p></div>
+<div class="card"><i style="background:var(--acc)"></i><h3>100 種類のエフェクター</h3><p>全体にも、旋律・伴奏・低音・パッドのそれぞれにも、最大 8 台ずつ。リバーブ・ディレイ・テープ・グラニュラーなど。</p></div>
+<div class="card"><i style="background:var(--bass)"></i><h3>ミキサー・ルーパー・DAW</h3><p>声部ごとのミキサー、6ch ルーパー、トラックに並べて WAV で書き出せる DAW、和音のパッド、MIDI 鍵盤。</p></div>
+</div></div></section>
+
+<section id="videos"><div class="wrap">
+<h2>見て、聴いてみる。</h2>
+<p class="sec-lead">アプリの中で、今の楽器のまま縦長の動画を作れます。ロゴ・曲名・クレジット入りで、そのまま投稿できます。</p>
+<div class="reels">
+<div><div class="reel"><video src="media/01-haydn-emperor-strings.mp4" poster="media/01-haydn-emperor-strings.jpg" controls playsinline preload="none"></video></div><p class="reel-cap">ハイドン「皇帝」第2楽章 · 弦楽</p></div>
+<div><div class="reel"><video src="media/02-gymnopedie1-harp.mp4" poster="media/02-gymnopedie1-harp.jpg" controls playsinline preload="none"></video></div><p class="reel-cap">サティ《ジムノペディ第1番》· ハープと弦</p></div>
+<div><div class="reel"><video src="media/04-sakura-koto.mp4" poster="media/04-sakura-koto.jpg" controls playsinline preload="none"></video></div><p class="reel-cap">さくら · 琴の調べ</p></div>
+</div>
+<div class="social"><a href="https://www.youtube.com/@sawwsoundarcheology"><b>YouTube</b><small>@sawwsoundarcheology · ショート</small></a><a href="https://www.instagram.com/saww_sound_archeology/"><b>Instagram</b><small>@saww_sound_archeology · リール</small></a></div>
+</div></section>
+
+<section><div class="wrap">
+<h2>聴く人にも、作る人にも。</h2>
+<div class="cards">
+<div class="card"><h3>聴く</h3><p>名曲を弦楽やハープで、流しっぱなしに。いじっても止まらず、区間をくり返します。</p></div>
+<div class="card"><h3>作る・学ぶ</h3><p>旋律と伴奏の関係を、変えて聴いて確かめる。DAW で自分の曲の素材にも。</p></div>
+<div class="card"><h3>動画を作る</h3><p>縦長の動画を、ロゴとクレジット付きでそのまま書き出し。説明文もコピーできます。</p></div>
+</div></div></section>
+
+<section id="pricing"><div class="wrap">
+<h2>まずは無料で。</h2>
+<p class="sec-lead">料金は姉妹アプリ saww audio ecosystem と同じです。有料プランは準備中で、いまはすべての機能を無料で使えます。</p>
+<div class="plans">
+<div class="plan"><h3>FREE</h3><div class="price">$0 <small>ずっと無料</small></div><ul><li>アカウントなしで使える</li><li>名曲を実録の楽器で鳴らす</li><li>聴き比べ・動画の書き出し</li></ul><a class="btn sec" href="./">無料で開く</a></div>
+<div class="plan"><h3>SEMI-PRO</h3><div class="price">US$5 <small>/ 月（年額 US$50）</small></div><ul><li>すべての曲と楽器</li><li>ミキサー・エフェクターの一部</li><li>動画の書き出し</li></ul><span class="btn sec" aria-disabled="true">準備中</span></div>
+<div class="plan top"><span class="badge">いちばん人気</span><h3>PRO</h3><div class="price">US$9.99 <small>/ 月</small></div><ul><li>SEMI-PRO のすべて</li><li>100 種類すべてのエフェクター</li><li>DAW・サンプラー・WAV 書き出し</li></ul><span class="btn sec" aria-disabled="true">準備中</span></div>
+</div></div></section>
+
+<section id="where"><div class="wrap">
+<h2>どこでも鳴らせる。</h2>
+<p class="sec-lead">インストールなしでブラウザーから。ホーム画面に追加すればアプリのように開け、一度開いた後は電波のない場所でも開けます。</p>
+<div class="where"><div><b>ブラウザー</b><span>Chrome・Edge・Safari・Firefox · インストール不要</span></div><div><b>iPhone・iPad</b><span>Safari で開いて「ホーム画面に追加」</span></div><div><b>Android</b><span>Chrome で「アプリをインストール」</span></div></div>
+</div></section>
+
+<section id="faq"><div class="wrap">
+<h2>よくある質問</h2>
+<details><summary>無料で使えますか？</summary><p>はい。登録なしで、いまはすべての機能を無料で使えます。</p></details>
+<details><summary>本物の楽器の音ですか？</summary><p>はい。ピアノは Yamaha C5 の録音（Salamander Grand Piano）、ほかの楽器は VSCO-2-CE / VCSL の録音です。音の高さに合わせて録音を移調して鳴らしています。</p></details>
+<details><summary>書き出した音や動画を自分の作品に使えますか？</summary><p>使えます。楽譜はパブリックドメインかオープンなライセンスの版で、書き出しにクレジットが付きます。CC BY-SA の版は、公開する時に同じライセンスで共有してください（版ごとに表示しています）。</p></details>
+<details><summary>曲は増えますか？</summary><p>増やしていきます。日本の童謡・唱歌も、権利を確かめた楽譜から順に加えます。</p></details>
+<details><summary>電波がない場所でも使えますか？</summary><p>一度開けば、ページはこの端末に残り、オフラインでも開けます。楽器の録音は一度鳴らしたものが残ります。</p></details>
+</div></section>
+
+<div class="wrap cta"><h2>名曲を、あなたの楽器に。</h2><p class="sec-lead" style="margin:0 auto">登録なしで、いますぐ鳴らせます。</p><div class="row"><a class="btn pri" href="./">ブラウザーで開く</a><a class="btn sec" href="links.html">リンク一覧</a></div></div>
+</main>
+<footer><div class="wrap">
+<div class="cols">
+<div><a class="brand" href="#top" style="padding:0;margin-bottom:10px"><svg viewBox="0 0 64 64" aria-hidden="true" style="width:28px;height:28px"><circle cx="24" cy="42" r="10" fill="#ff4f86"/><path d="M34 41 V12" stroke="#f4f3ff" stroke-width="4.2" stroke-linecap="round"/>
+<path d="M34 12 C42 15 47 20 46 29" stroke="#f4f3ff" stroke-width="4.2" fill="none" stroke-linecap="round"/><path d="M15.40 54.29 A15 15 0 0 1 11.71 33.40" stroke="#2fe0c6" stroke-width="2.6" fill="none" stroke-linecap="round"/><path d="M12.53 58.38 A20 20 0 0 1 7.62 30.53" stroke="#ffbf2e" stroke-width="2.6" fill="none" stroke-linecap="round"/></svg>sound archeology</a>人がずっと良いと思ってきた音を、記録して、鳴らす。</div>
+<div><h4>アプリ</h4><a href="./">ブラウザーで開く</a><a href="#where">ホーム画面に追加</a><a href="#pricing">料金</a></div>
+<div><h4>見る</h4><a href="https://www.youtube.com/@sawwsoundarcheology">YouTube</a><a href="https://www.instagram.com/saww_sound_archeology/">Instagram</a><a href="links.html">リンク一覧</a></div>
+<div><h4>姉妹アプリ</h4><a href="https://sawwaudio.github.io/">saww audio ecosystem</a><span>自然の音を、楽器のように鳴らす。</span></div>
+</div>
+<div class="copy"><span>© 2026 SAW SOUND LAB. All rights reserved.</span><span>楽譜：パブリックドメイン・CC0・帰属表示つきの許諾　音源：CC0・CC BY 3.0</span></div>
+</div></footer>
+</body>
+</html>
