@@ -2,7 +2,12 @@
 
 https://sawwaudio.github.io/sound-archeology/
 
+**Play with sound wisdom — 音の叡智で遊ぶ**
+
 著作権の切れた楽譜を読み、録音ピアノで鳴らし、構造を変奏するWeb楽器。このリポジトリは公開サイト（ビルド済みの1ファイル）だけを置く。ソースは非公開。
+
+## プラン
+saww audio ecosystem と共通。FREE：聴く・聴き比べ・リールを作ってシェア／SEMI-PRO（US$5/月）：音の書き出し以外のすべて／PRO（US$9.99/月）：音の書き出し（WAV）と DAW も。アプリ内でのプラン切り替えは準備中。
 
 ## クレジット・権利
 - 楽譜：各作品の版・浄書者・ライセンスは画面の曲ごとに表示（Mutopia Project、OpenScore ほか）。

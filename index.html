@@ -7,7 +7,8 @@
     <meta name="theme-color" content="#191640" />
     <link rel="manifest" href="manifest.webmanifest" />
     <link rel="apple-touch-icon" href="apple-touch-icon.png" />
-    <title>sound archeology</title>
+    <title>sound archeology — Play with sound wisdom</title>
+<meta name="description" content="Play with sound wisdom — 音の叡智で遊ぶ。人がずっと良いと思ってきた音を、楽譜から記録して鳴らす楽器。">
     <link rel="icon" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCIgPjxyZWN0IHdpZHRoPSI2NCIgaGVpZ2h0PSI2NCIgcng9IjE1IiBmaWxsPSIjMTkxNjQwIi8+PGNpcmNsZSBjeD0iMjQiIGN5PSI0MiIgcj0iMTAiIGZpbGw9IiNmZjRmODYiLz48cGF0aCBkPSJNMzQgNDEgVjEyIiBzdHJva2U9IiNmNGYzZmYiIHN0cm9rZS13aWR0aD0iNC4yIiBzdHJva2UtbGluZWNhcD0icm91bmQiLz4KPHBhdGggZD0iTTM0IDEyIEM0MiAxNSA0NyAyMCA0NiAyOSIgc3Ryb2tlPSIjZjRmM2ZmIiBzdHJva2Utd2lkdGg9IjQuMiIgZmlsbD0ibm9uZSIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIi8+PHBhdGggZD0iTTE1LjQwIDU0LjI5IEExNSAxNSAwIDAgMSAxMS43MSAzMy40MCIgc3Ryb2tlPSIjMmZlMGM2IiBzdHJva2Utd2lkdGg9IjIuNiIgZmlsbD0ibm9uZSIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIi8+PHBhdGggZD0iTTEyLjUzIDU4LjM4IEEyMCAyMCAwIDAgMSA3LjYyIDMwLjUzIiBzdHJva2U9IiNmZmJmMmUiIHN0cm9rZS13aWR0aD0iMi42IiBmaWxsPSJub25lIiBzdHJva2UtbGluZWNhcD0icm91bmQiLz48L3N2Zz4=">
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -134,6 +135,9 @@ details[open] > summary::before { transform: rotate(45deg); }
 }
 .logo { display: flex; align-items: center; gap: 10px; color: var(--ink); text-decoration: none; font: 700 1.05rem/1 var(--display); font-stretch: 112%; }
 .logo svg { width: 34px; height: 34px; }
+.logo .motto { margin-left: 4px; padding-left: 12px; border-left: 1px solid color-mix(in srgb, var(--ink) 18%, transparent); color: #2fe0c6; font: 700 .82rem/1.25 var(--display); font-stretch: 100%; letter-spacing: .03em; display: flex; flex-direction: column; }
+.logo .motto small { color: var(--ink2, #c6c2ef); font: 700 .7rem/1.3 "Zen Kaku Gothic New", sans-serif; letter-spacing: .12em; }
+@media (max-width: 600px) { .logo .motto { display: none; } }
 .headTools { display: flex; align-items: center; gap: 8px; }
 .langSelect, #langSelect { min-height: 40px; font-size: 15px; border-radius: 999px; padding: 0 34px 0 14px; background-position: right 12px center; }
 
@@ -654,7 +658,7 @@ html.dawOpen{overflow:hidden}
   <body>
     <header class="appbar">
       <a class="logo" href="#top" aria-label="sound archeology"><svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="24" cy="42" r="10" fill="#ff4f86"/><path d="M34 41 V12" stroke="#f4f3ff" stroke-width="4.2" stroke-linecap="round"/>
-<path d="M34 12 C42 15 47 20 46 29" stroke="#f4f3ff" stroke-width="4.2" fill="none" stroke-linecap="round"/><path d="M15.40 54.29 A15 15 0 0 1 11.71 33.40" stroke="#2fe0c6" stroke-width="2.6" fill="none" stroke-linecap="round"/><path d="M12.53 58.38 A20 20 0 0 1 7.62 30.53" stroke="#ffbf2e" stroke-width="2.6" fill="none" stroke-linecap="round"/></svg><span id="brandName"></span></a>
+<path d="M34 12 C42 15 47 20 46 29" stroke="#f4f3ff" stroke-width="4.2" fill="none" stroke-linecap="round"/><path d="M15.40 54.29 A15 15 0 0 1 11.71 33.40" stroke="#2fe0c6" stroke-width="2.6" fill="none" stroke-linecap="round"/><path d="M12.53 58.38 A20 20 0 0 1 7.62 30.53" stroke="#ffbf2e" stroke-width="2.6" fill="none" stroke-linecap="round"/></svg><span id="brandName"></span><span class="motto" lang="en" data-i18n-skip>Play with sound wisdom<small lang="ja">音の叡智で遊ぶ</small></span></a>
       <div class="headTools"></div>
     </header>
     <main class="app-shell" id="top">
@@ -6776,14 +6780,15 @@ function drawListenReel(g, reel, time) {
     g.globalAlpha = Math.min(1, endT / 0.4);
     tile(W / 2 - 170, 520, 340);
     g.textAlign = "center";
-    word(reel.brand, W / 2, 980, 72, INK, latin);
-    word("人がずっと良いと思ってきた音を、", W / 2, 1090, 42, INK2, sans, 400);
-    word("記録して、鳴らす。", W / 2, 1152, 42, INK2, sans, 400);
-    g.fillStyle = "rgba(244,243,255,0.12)"; g.fillRect(W / 2 - 300, 1220, 600, 2);
-    word("Instagram  @saww_sound_archeology", W / 2, 1300, 36, INK, latin);
-    word("YouTube  @sawwsoundarcheology", W / 2, 1360, 36, INK, latin);
-    word("アプリはプロフィールのリンクから", W / 2, 1450, 32, "#ff4f86", sans, 700);
-    word("姉妹アプリ  saww audio ecosystem", W / 2, 1520, 28, DIM, sans, 400);
+    word(reel.brand, W / 2, 960, 72, INK, latin);
+    word("Play with sound wisdom", W / 2, 1040, 42, "#2fe0c6", latin, 700);
+    word("音の叡智で遊ぶ", W / 2, 1100, 38, INK, sans, 700);
+    word("人がずっと良いと思ってきた音を、記録して、鳴らす。", W / 2, 1170, 32, INK2, sans, 400);
+    g.fillStyle = "rgba(244,243,255,0.12)"; g.fillRect(W / 2 - 300, 1230, 600, 2);
+    word("Instagram  @saww_sound_archeology", W / 2, 1310, 36, INK, latin);
+    word("YouTube  @sawwsoundarcheology", W / 2, 1370, 36, INK, latin);
+    word("アプリはプロフィールのリンクから", W / 2, 1460, 32, "#ff4f86", sans, 700);
+    word("姉妹アプリ  saww audio ecosystem", W / 2, 1530, 28, DIM, sans, 400);
     g.textAlign = "left"; g.globalAlpha = 1;
     return;
   }

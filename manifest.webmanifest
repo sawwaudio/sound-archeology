@@ -1,7 +1,7 @@
 {
   "name": "sound archeology",
   "short_name": "sound archeology",
-  "description": "人がずっと良いと思ってきた音を、楽譜から記録して鳴らす楽器。著作権切れの曲を実録の楽器で聴き、変えて、重ねる",
+  "description": "Play with sound wisdom — 音の叡智で遊ぶ。人がずっと良いと思ってきた音を、楽譜から記録して鳴らす楽器。著作権切れの曲を実録の楽器で聴き、変えて、重ねる",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
