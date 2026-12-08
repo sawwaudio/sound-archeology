@@ -143,7 +143,9 @@ def lang_links(lang, page, cls):
 
 
 def sister_url(lang):
-    return "https://sawwaudio.github.io/" if lang == "ja" else "https://sawwaudio.github.io/en/"
+    # 2026-12-08：SAE 公式サイトへの流入を測るため utm を付ける
+    u = "https://sawwaudio.github.io/" if lang == "ja" else "https://sawwaudio.github.io/en/"
+    return u + "?utm_source=sound_archeology&utm_medium=referral&utm_campaign=sister"
 
 
 def home(lang):
