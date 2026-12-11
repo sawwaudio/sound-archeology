@@ -9630,6 +9630,41 @@ if(/(^|[#&])axl=vision(&|$)/.test(location.hash.slice(1))&&window.opener){
  no.onclick=()=>box.remove();
  go.onclick=()=>{startPlay();go.disabled=true;go.textContent=axlT(5);(job=job||ensure()).then(s=>{if(!s.acceptOpener||!s.acceptOpener())throw Error('opener');box.remove();say(axlT(3))}).catch(e=>{job=null;go.disabled=false;go.textContent=axlT(4)+'（'+e.message+'）'})};
 }
+// 3. プレビュー小窓（v3）
+const AXP_T={ja:['◎ 映像プレビュー','大きく','小さく','大きい窓で開く','閉じる'],en:['◎ Visual preview','Larger','Smaller','Open full window','Close'],
+ de:['◎ Visual-Vorschau','Größer','Kleiner','Im großen Fenster öffnen','Schließen'],es:['◎ Vista previa visual','Más grande','Más pequeño','Abrir en ventana completa','Cerrar'],
+ fr:['◎ Aperçu visuel','Plus grand','Plus petit','Ouvrir en grand','Fermer'],ko:['◎ 영상 미리보기','크게','작게','큰 창으로 열기','닫기'],
+ pt:['◎ Prévia visual','Maior','Menor','Abrir em janela inteira','Fechar'],zh:['◎ 影像预览','放大','缩小','在大窗口中打开','关闭']};
+const TX=i=>{const l=(document.documentElement.lang||'ja').toLowerCase().slice(0,2);return (AXP_T[l]||AXP_T.en)[i]};
+const AXP_BOTTOM='100px',URL0=CFG.url,ENSURE=()=>(job=job||ensure()),OPEN_FULL=()=>{const w=window.open(CFG.url,'axiom-vision');if(!w)return;ENSURE().then(s=>s.windows.add(w)).catch(()=>{job=null})};
+/* AXIOM VISION のプレビュー小窓（共通）：OPEN_FULL・ENSURE・URL0・TX を差し込んで使う */
+let axpBox=null,axpBig=false;
+function axpClose(){if(axpBox){axpBox.remove();axpBox=null}const b=document.getElementById('axlPreviewBtn');if(b)b.setAttribute('aria-pressed','false')}
+function axpOpen(){
+ if(axpBox){axpClose();return}
+ const box=document.createElement('div');box.id='axlPreview';box.setAttribute('role','region');box.setAttribute('aria-label','AXIOM VISION preview');
+ const W=()=>axpBig?'min(560px,calc(100vw - 24px))':'min(340px,calc(100vw - 24px))';
+ box.style.cssText='position:fixed;right:12px;bottom:'+(typeof AXP_BOTTOM!=='undefined'?AXP_BOTTOM:'12px')+';z-index:9998;width:'+W()+';background:#05080a;border:1px solid #5d6b62;border-radius:12px;overflow:hidden;box-shadow:0 10px 40px #000a;display:flex;flex-direction:column';
+ const head=document.createElement('div');head.style.cssText='display:flex;align-items:center;gap:6px;padding:5px 8px;font:12px/1.2 system-ui,sans-serif;color:#dfe8e1;background:#0d1411';
+ const ttl=document.createElement('span');ttl.textContent='◎ AXIOM VISION';ttl.style.cssText='flex:1;letter-spacing:.06em';
+ const mk=(t,fn,label)=>{const b=document.createElement('button');b.type='button';b.textContent=t;if(label)b.setAttribute('aria-label',label);b.style.cssText='font:12px system-ui,sans-serif;padding:3px 8px;border-radius:6px;border:1px solid #5d6b62;background:transparent;color:#dfe8e1;cursor:pointer;min-height:28px';b.onclick=fn;return b};
+ const size=mk(TX(1),()=>{axpBig=!axpBig;box.style.width=W();size.textContent=axpBig?TX(2):TX(1)});
+ const full=mk(TX(3),()=>{OPEN_FULL()});
+ const x=mk('×',()=>axpClose(),TX(4));
+ head.append(ttl,size,full,x);
+ const fr=document.createElement('iframe');fr.title='AXIOM VISION preview';fr.src=URL0+(URL0.includes('?')?'&':'?')+'mode=preview';
+ fr.style.cssText='display:block;width:100%;aspect-ratio:16/9;border:0;background:#000';fr.setAttribute('loading','eager');
+ box.append(head,fr);document.body.appendChild(box);axpBox=box;
+ const b=document.getElementById('axlPreviewBtn');if(b)b.setAttribute('aria-pressed','true');
+ ENSURE().then(s=>{if(s&&s.embed&&fr.contentWindow)s.embed(fr)}).catch(e=>{ttl.textContent='◎ AXIOM VISION — '+(e.message||e)});
+}
+
+(()=>{const b=document.createElement('button');b.id='axlPreviewBtn';b.type='button';b.setAttribute('aria-pressed','false');b.textContent=TX(0);
+ b.style.cssText='position:fixed;right:14px;bottom:104px;z-index:9997;padding:9px 14px;border-radius:999px;border:1px solid #e6c27a;background:#1c1a17;color:#f2ede4;font:13px system-ui,sans-serif;box-shadow:0 6px 20px #0008;cursor:pointer';
+ b.onclick=()=>{axpOpen();b.hidden=!!axpBox};document.body.appendChild(b);
+ const o=axpClose;axpClose=function(){o();b.hidden=false};
+ new MutationObserver(()=>{b.textContent=TX(0)}).observe(document.documentElement,{attributes:true,attributeFilter:['lang']});
+})();
 })(); /*</ssa-axiom-link>*/</script>
 </body>
 </html>
