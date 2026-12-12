@@ -43,17 +43,11 @@ EXTRA_HOME_CSS = """
 .hero h1.motto-h{font-size:clamp(2.6rem,6.4vw,5rem);line-height:1.12;margin-bottom:22px}
 .hero h1.motto-h.long{font-size:clamp(2.2rem,4.8vw,3.9rem)}
 .hero .lead{font-size:1.08rem;line-height:1.85}
-.langsw{position:relative;flex:none}
-.langsw summary{list-style:none;display:flex;align-items:center;gap:6px;min-height:40px;padding:0 14px;border:1px solid var(--line);border-radius:999px;color:var(--ink2);font-size:.88rem;cursor:pointer;white-space:nowrap}
-.langsw summary::-webkit-details-marker{display:none}
-.langsw summary svg{width:16px;height:16px}
-.langsw[open] summary{background:var(--raised);color:var(--ink)}
 .langsw ul{position:absolute;right:0;top:calc(100% + 8px);margin:0;padding:6px;list-style:none;background:var(--card);border:1px solid var(--line);border-radius:16px;min-width:170px;box-shadow:0 18px 40px #0007;z-index:10}
 .langsw a{display:block;padding:9px 12px;border-radius:10px;color:var(--ink2);text-decoration:none;font-size:.92rem}
 .langsw a:hover{background:var(--raised);color:var(--ink)}
 .langsw a[aria-current]{color:var(--ink);background:var(--raised);font-weight:700}
 .langsw summary:focus-visible{outline:3px solid var(--acc);outline-offset:3px}
-details.langsw{background:none;padding:0;border-radius:0}details.langsw+details{margin-top:0}
 .auto{display:grid;grid-template-columns:auto minmax(0,1fr);gap:22px;align-items:center;background:linear-gradient(120deg,#221e52,#1d2a5c);border:1px solid var(--line);border-radius:24px;padding:26px 28px;margin:0 0 72px}
 .auto .ic{width:56px;height:56px;border-radius:16px;background:var(--raised);display:grid;place-items:center;color:var(--acc)}
 .auto .ic svg{width:28px;height:28px}
@@ -139,8 +133,10 @@ def lang_menu(lang, page):
     items = "".join(
         f'<li><a href="{rel_page(lang, l, page)}" hreflang="{html_lang(l)}" lang="{html_lang(l)}"'
         f'{CUR if l == lang else ""}>{LANG_NAMES[l]}</a></li>' for l in LANGS)
-    return (f'<details class="langsw"><summary aria-label="{a(S[lang]["lang_label"])}">{GLOBE}'
-            f'<span>{LANG_NAMES[lang]}</span></summary><ul>{items}</ul></details>')
+    return (f'<details class="langsw language-picker" translate="no"><summary aria-label="{a(S[lang]["lang_label"])}">'
+            '<svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6">'
+            '<circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/></svg>'
+            f'<span>{lang.upper()}</span></summary><ul>{items}</ul></details>')
 
 
 def lang_links(lang, page, cls):
@@ -178,6 +174,7 @@ def home(lang):
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@112,500;112,700;125,800&family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap" rel="stylesheet">
 <style>
 {css}</style>
+<link rel="stylesheet" href="/assets/language-menu.css?v=2">
 </head>
 <body>
 <header><div class="wrap"><a class="brand" href="#top">{LOGO.format(w=30)}sound archeology</a>
