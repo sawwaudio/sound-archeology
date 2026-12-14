@@ -41,7 +41,7 @@ SENSE_LABELS = {
 for d,(k,sae,ssa) in BAR.items():
     p=os.path.join(ROOT,d,'home.html');h=open(p,encoding='utf-8').read()
     a,b=T[d];hub='https://sawwaudio.github.io/'+('' if d=='' else 'en/')
-    items=[('saw',SAW[d],'https://sawwaudio.github.io/saw/',False),('SAE',sae,hub+'?'+UTM,False),('SSA',ssa,'#top',True),('DAWW',a,hub+'daww/?'+UTM,False),('AXIOM VISION',b,hub+'axiom-vision/?'+UTM,False)]
+    items=[('SAE',sae,hub+'?'+UTM,False),('SSA',ssa,'#top',True),('DAWW',a,hub+'daww/?'+UTM,False),('DJ','DJ Mix','/saww/#mixes',False)]
     bar='<nav class="sawwbar" aria-label="%s"><div class="wrap"><span class="k">%s</span>%s</div></nav>'%(k,k,''.join('<a href="%s"%s><b>%s</b><span>%s</span></a>'%(u,' aria-current="page"' if cur else '',n,t) for n,t,u,cur in items))
     h=re.sub(r'<nav class="sawwbar".*?</nav>','',h,flags=re.S);h=re.sub(r'<style id="sawwbar-css">.*?</style>','',h,flags=re.S)
     for filename in ("home.html", "links.html"):
