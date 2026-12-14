@@ -54,6 +54,16 @@ for d,(k,sae,ssa) in BAR.items():
             content = content.replace('allowfullscreen scrolling="no"', 'allowfullscreen')
             if '/assets/instagram-size.js' not in content:
                 content = content.replace('</head>', '<script src="/assets/instagram-size.js"></script></head>')
+        if filename == 'links.html':
+            # Reuse the locale-specific home picker and keep visitors on links.html.
+            picker = re.search(r'<details class="langsw language-picker".*?</details>', h, re.S).group()
+            picker = picker.replace("home.html", "links.html").replace("<ul>", '<ul class="language-options">')
+            content = re.sub(r'<details class="langsw language-picker".*?</details>', '', content, flags=re.S)
+            content = content.replace('<main>', '<main>' + picker, 1)
+            if '/assets/language-menu.css' not in content:
+                content = content.replace('</head>', '<link rel="stylesheet" href="/assets/language-menu.css?v=2">'
+                    '<style>main{padding-top:14px}.language-picker{align-self:flex-end;--line2:#554f88;--bg2:var(--card)}'
+                    '.language-options{list-style:none;margin:0;text-align:left}</style></head>')
         if '/assets/senses.css' not in content:
             content = content.replace('</head>', '<link rel="stylesheet" href="/assets/senses.css"></head>')
         content = content.replace('</head>', CSS + '</head>')
