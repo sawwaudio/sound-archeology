@@ -158,6 +158,12 @@ def home(lang):
     css = (HERE / "home.css").read_text(encoding="utf-8") + EXTRA_HOME_CSS
     if lang in FONT:
         css += f":root{{--font:{FONT[lang]}}}\n"
+    shot = f"{p}media/library-{lang}.jpg"
+    if lang in ("ja", "en"):
+        library = f'''<video src="{p}media/library-{lang}.mp4" poster="{shot}" controls playsinline muted preload="none" aria-label="{a(t['screen_alt'])}"></video>
+<figcaption>{e(t["demo_label"])}</figcaption>'''
+    else:
+        library = f'<img src="{shot}" alt="{a(t["screen_alt"])}" width="780" height="1700" loading="lazy" decoding="async">'
     # The motto pairs with the other language's wording above it.
     if lang == "en":
         eyebrow = '<p class="eyebrow" lang="ja">音の叡智で遊ぶ</p>'
@@ -200,10 +206,21 @@ def home(lang):
 <div class="stat"><b>3</b><span>{e(t["st_voices"])}</span></div>
 <div class="stat"><b>6ch</b><span>{e(t["st_looper"])}</span></div>
 </div>
-<div class="auto" role="note"><div class="ic">{REFRESH}</div><div><small>{e(t["auto_tag"])}</small><b>{e(t["auto_h"])}</b><p>{e(t["auto_p"])}</p></div></div>
 </div>
 
-<section id="features"><div class="wrap split">
+<section id="features"><div class="wrap library">
+<div>
+<h2>{e(t["library_h"])}</h2>
+<h3><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="var(--mel)" d="M12 21 3.7 12.7C-1.9 6.8 6.3-.6 12 5.6 17.7-.6 25.9 6.8 20.3 12.7Z"/></svg>{e(t["save_h"])}</h3>
+<p>{e(t["save_p"])}</p>
+<h3><svg viewBox="0 0 24 24" fill="none" stroke="var(--acc)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 2"/></svg>{e(t["recent_h"])}</h3>
+<p>{e(t["recent_p"])}</p>
+<a class="btn sec" href="{app}">{e(t["choose_piece"])} <span aria-hidden="true">→</span></a>
+</div>
+<figure>{library}</figure>
+</div></section>
+
+<section><div class="wrap split">
 <div><h2>{e(t["feat_h2"])}</h2>
 <p class="sec-lead">{e(t["feat_p"])}</p>
 <ul class="check"><li>{e(t["feat_li1"])}</li><li>{e(t["feat_li2"])}</li><li>{e(t["feat_li3"])}</li></ul></div>
@@ -249,11 +266,10 @@ def home(lang):
 
 <section id="next"><div class="wrap">
 <h2>{e(t["next_h2"])}</h2>
-<p class="sec-lead">{e(t["next_p"])}</p>
 <div class="cards">
-<div class="card"><i style="background:var(--mel)"></i><h3>{e(t["n1_h"])}<span class="soon">{e(t["soon"])}</span></h3><p>{e(t["n1_p"])}</p></div>
-<div class="card"><i style="background:var(--acc)"></i><h3>Axiom Vision<span class="soon">{e(t["soon"])}</span></h3><p>{e(t["n2_p"])}</p></div>
-<div class="card"><i style="background:var(--bass)"></i><h3>DAW<span class="soon">{e(t["soon"])}</span></h3><p>{e(t["n3_p"])}</p></div>
+<div class="card"><i style="background:var(--mel)"></i><h3>{e(t["n1_h"])}</h3><p>{e(t["n1_p"])}</p></div>
+<div class="card"><i style="background:var(--acc)"></i><h3>AXIOM VISION</h3><p>{e(t["n2_p"])}</p></div>
+<div class="card"><i style="background:var(--bass)"></i><h3>DAWW</h3><p>{e(t["n3_p"])}</p></div>
 </div></div></section>
 
 <section id="pricing"><div class="wrap">
@@ -268,6 +284,7 @@ def home(lang):
 <section id="where"><div class="wrap">
 <h2>{e(t["where_h2"])}</h2>
 <p class="sec-lead">{e(t["where_p"])}</p>
+<div class="auto" role="note"><div class="ic">{REFRESH}</div><div><small>{e(t["auto_tag"])}</small><b>{e(t["auto_h"])}</b><p>{e(t["auto_p"])}</p></div></div>
 <div class="where"><div><b>{e(t["wb"])}</b><span>{e(t["wb_s"])}</span></div><div><b>iPhone・iPad</b><span>{e(t["wi_s"])}</span></div><div><b>Android</b><span>{e(t["wa_s"])}</span></div></div>
 </div></section>
 
