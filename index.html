@@ -588,11 +588,25 @@ body.midiLearn .midiPending { outline: 3px solid var(--chords) !important; box-s
 .sister small { color: var(--ink-3); }
 
 /* すぐ鳴る名曲の棚 */
-.shelf-wrap { margin: 0 0 14px; }
-.shelf-title { margin: 0 0 8px; font-weight: 700; font-size: .95rem; color: var(--ink-2); }
+.shelf-wrap { margin: -6px 0 0; }
+.shelf-tabs { display:flex; align-items:center; gap:4px; margin-bottom:9px; border-bottom:1px solid var(--line); }
+.shelf-tabs button { padding:0 9px; min-width:44px; font-size:.89rem; font-weight:700; color:var(--ink-3); background:none; border:0; border-radius:0; }
+.shelf-tabs button[aria-pressed="true"] { color:var(--ink); box-shadow:inset 0 -2px var(--chords); }
+.shelf-tabs .shelf-clear { margin-left:auto; display:grid; place-items:center; }
+.shelf-tabs svg { width:18px; height:18px; }
+.shelf-empty { display:flex; align-items:center; width:100%; min-height:88px; padding:12px 16px; font-size:.9rem; color:var(--ink-2); background:var(--sunk); border-radius:16px; }
+#shelfStatus:not(:empty) { margin:6px 0; font-size:.88rem; color:var(--ink-2); }
+#favoriteWork { flex:none; display:grid; place-items:center; color:var(--ink-2); background:none; border:0; padding:0; width:44px; height:44px; margin:-10px -8px -10px 0; }
+#favoriteWork svg { width:23px; height:23px; fill:none; stroke:currentColor; stroke-width:1.8; }
+#favoriteWork[aria-pressed="true"] svg { fill:var(--melody); stroke:var(--melody); }
+.screen-top .screen-led { margin-left:auto; }
+.shelf-tabs button:focus-visible, #favoriteWork:focus-visible { outline:2px solid var(--chords); outline-offset:1px; }
+@media(max-width:480px) { .shelf-tabs button { padding:0 5px; font-size:.84rem; } }
+@media(max-width:365px) { .shelf-tabs { gap:1px; } .shelf-tabs button { padding:0 3px; font-size:.77rem; } }
 .shelf { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 6px; scroll-snap-type: x proximity; }
 .shelf-card { flex: 0 0 auto; min-width: 150px; max-width: 200px; min-height: 76px; display: grid; gap: 2px; align-content: center; text-align: left; padding: 10px 14px; border-radius: 16px; border: 0; background: var(--raised); color: var(--ink); scroll-snap-align: start; }
-.shelf-card b { font-size: .95rem; line-height: 1.35; }
+.shelf-card b { font-size: .95rem; line-height: 1.35; overflow-wrap:anywhere; display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden; }
+.shelf-card span, .shelf-card small { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .shelf-card span { font-size: .8rem; color: var(--ink-2); }
 .shelf-card small { font-size: .74rem; color: var(--ink-3); }
 .shelf-card[aria-pressed="true"] { background: var(--raised); color: var(--ink); box-shadow: inset 0 0 0 2px var(--melody); }
@@ -662,6 +676,35 @@ html.dawOpen{overflow:hidden}
 @media (max-width:820px){.daw .dawTB{height:20px;min-height:20px;min-width:22px;font-size:10px}.daw .dawTRow input[type=range]{height:12px}}
 
 </style>
+<style id="ssa-preview-layout">
+/* 小窓と起動ボタンが再生・停止に重ならないようにする */
+:root { --preview-bottom:calc(var(--dock-h) + 24px + env(safe-area-inset-bottom)); }
+#axlPreviewBtn { position:fixed; right:14px; bottom:var(--preview-bottom); z-index:32; display:flex; align-items:center; justify-content:center; gap:8px; background:var(--screen-2); color:var(--chords); border-color:var(--line); }
+#axlPreviewBtn svg { width:20px; height:20px; }
+#axlPreview { max-height:calc(100dvh - var(--preview-bottom) - env(safe-area-inset-top) - 10px); }
+#axlPreview > div button { min-height:44px !important; min-width:44px; }
+#axlPreview iframe { min-height:0; }
+@media(max-width:1060px) {
+  :root { --preview-bottom:calc(var(--dock-h) + 84px + env(safe-area-inset-bottom)); }
+  #axlPreviewBtn { position:static; flex:none; min-width:44px; padding:0 12px; font-size:.85rem; }
+}
+@media(max-width:860px) {
+  #axlPreviewBtn { width:44px; padding:0; }
+  #axlPreviewBtn span { display:none; }
+}
+@media(max-width:445px) {
+  .appbar { gap:6px; padding-inline:12px; }
+  .appbar .headTools { flex:none; gap:5px; }
+  .appbar #langSelect { width:100px; font-size:.82rem; padding:0 20px 0 10px; background-position:right 6px center; }
+  .appbar .logo { font-size:clamp(.84rem,4vw,1rem); gap:5px; }
+  .appbar .logo svg { flex:none; width:27px; }
+}
+@media(max-width:360px) {
+  .appbar .logo { font-size:.8rem; }
+  .appbar .logo svg { width:23px; }
+  .appbar #langSelect { width:90px; }
+}
+</style>
   </head>
   <body>
     <header class="appbar">
@@ -673,8 +716,16 @@ html.dawOpen{overflow:hidden}
       <div class="console">
       <div class="deck">
       <section class="now device" aria-labelledby="openingTitle">
-        <div class="shelf-wrap"><p class="shelf-title" id="shelfTitle">すぐ鳴る名曲</p>
-          <div class="shelf" id="shelf" role="group" aria-labelledby="shelfTitle"></div></div>
+        <div class="shelf-wrap">
+          <div class="shelf-tabs" role="group" aria-label="すぐ鳴る名曲">
+            <button type="button" id="shelfTitle" data-list="picks" aria-pressed="true" aria-controls="shelf">名曲</button>
+            <button type="button" id="savedShelf" data-list="saved" aria-pressed="false" aria-controls="shelf">お気に入り</button>
+            <button type="button" id="recentShelf" data-list="recent" aria-pressed="false" aria-controls="shelf">最近の曲</button>
+            <button type="button" id="clearRecent" hidden class="shelf-clear" aria-label="再生履歴を消す" title="再生履歴を消す"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7"/></svg></button>
+          </div>
+          <div class="shelf" id="shelf" role="group" aria-labelledby="shelfTitle"></div>
+          <p id="shelfStatus" role="status"></p>
+        </div>
         <div class="now-pick">
           <div class="archive-picker"><label>作曲家<select id="composerSelect"></select></label><label>曲<select id="editionSelect"></select></label></div>
           <details id="workBrowse"><summary>曲名で探す</summary>
@@ -685,7 +736,11 @@ html.dawOpen{overflow:hidden}
           </details>
         </div>
         <div class="device-screen">
-          <div class="screen-top"><p class="now-composer" id="openingComposer"></p><span class="screen-led" aria-hidden="true"></span></div>
+          <div class="screen-top"><p class="now-composer" id="openingComposer"></p><span class="screen-led" aria-hidden="true"></span>
+            <button type="button" id="favoriteWork" aria-pressed="false" aria-label="この曲をお気に入りに追加" title="この曲をお気に入りに追加">
+              <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 21 3.7 12.7C-1.9 6.8 6.3-.6 12 5.6 17.7-.6 25.9 6.8 20.3 12.7Z"/></svg>
+            </button>
+          </div>
           <h1 id="openingTitle"></h1>
           <div class="now-screen"><svg id="heroScore" role="img" aria-label="この曲の音の地図"></svg></div>
         </div>
@@ -3887,6 +3942,7 @@ function loadScore(score, sourceLabel) {
   reset();
   renderTracks();
   render();
+  document.dispatchEvent(new Event("sa:score-loaded"));
 }
 async function choose(file) {
   if (!file) return;
@@ -4732,11 +4788,9 @@ function searchEditions() {
     button.type="button";
     button.textContent=(japaneseTitles[item.id]||item.title)+"　·　"+(composerNames[item.composer]||"バッハ");
     button.onclick=()=>{
-      $("composerSelect").value=item.composer;
-      chooseComposer(item.composer,item.id);
       $("workBrowse").open=false;
-      $("openingPlay").focus();
-      $("openingPlay").click();
+      $("openingPlay").focus({preventScroll:true});
+      playLibraryPiece(item);
     };
     list.append(button);
   }
@@ -5163,6 +5217,7 @@ chooseComposer("Erik Satie");
     // 途中からの切り替え（A→C など）は、鳴っている伴奏を鳴らし直さない
     startSegment(from, c.currentTime + 0.07, !!soft && from > live.loopFrom + 1e-6);
     playing = true;
+    document.dispatchEvent(new Event("sa:playback-started"));
     playingStart = live.segs[0].at;
     playingEnd = end;
     playingBeat = from;
@@ -6795,7 +6850,35 @@ Object.assign(T,{"聴く": ["Listen", "Escuchar", "Ouvir", "Hören", "Écouter",
 
 </script>
     <script>/* src/shelf.js */
-// すぐ鳴る名曲の棚：1タップで、その曲に合う編成で鳴り始める（175曲から選ぶ前の入口）
+// タップした瞬間に音声を開始可能にする。楽譜や楽器の読み込み中に別の曲や停止を押した場合は再生しない。
+let libraryRequest = 0;
+async function playLibraryPiece(item, ensemble) {
+  const turn = ++libraryRequest, transport = playbackRequest;
+  const current = () => turn === libraryRequest && transport === playbackRequest;
+  const status = $("shelfStatus");
+  status.textContent = "";
+  try {
+    const score = item.lazy && !item.score ? loadLazyScore(item) : null;
+    if (score) status.textContent = "楽譜を読み込み中…";
+    await Promise.all([audio(), score]);
+    if (turn === libraryRequest) status.textContent = "";
+    if (!current()) return;
+    if (item.lazy && !item.score) {
+      lazyScores.delete(item.lazy);
+      throw Error("Missing score");
+    }
+    if (ensemble) {
+      await setEnsemble(ensemble);
+      if (!current()) return;
+      window.orchRender?.();
+    }
+    chooseComposer(item.composer, item.id);
+    $("openingPlay").click();
+  } catch {
+    if (turn === libraryRequest) status.textContent = "再生できませんでした。もう一度お試しください。";
+  }
+}
+
 const SHELF = [
   { id: 37, ens: "harp", label: "ジムノペディ 第1番", who: "サティ" },
   { id: 1778, ens: "piano", label: "月の光", who: "ドビュッシー" },
@@ -6810,31 +6893,115 @@ const SHELF = [
   { id: 9100, ens: "music-box", label: "ふるさと", who: "岡野貞一" },
   { id: 5004835, ens: "chamber", label: "セレナーデ", who: "シューベルト" },
 ];
+// すぐ鳴る名曲、好きな曲、最近聴いた曲。端末には収録曲の版番号だけを保存する。
 (() => {
-  const box = document.getElementById("shelf");
-  if (!box || typeof ENSEMBLES === "undefined") return;
-  const ensName = (id) => ENSEMBLES.find((e) => e.id === id)?.name || "";
-  for (const s of SHELF) {
-    const item = archiveEditions.find((e) => e.id === s.id);
-    if (!item) continue;
-    const b = document.createElement("button");
-    b.type = "button"; b.className = "shelf-card"; b.dataset.id = s.id;
-    const t = document.createElement("b"); t.textContent = s.label;
-    const w = document.createElement("span"); w.textContent = s.who;
-    const e = document.createElement("small"); e.textContent = ensName(s.ens);
-    b.append(t, w, e);
-    b.onclick = async () => {
-      for (const x of box.children) x.setAttribute("aria-pressed", String(x === b));
-      await setEnsemble(s.ens); window.orchRender?.();
-      const go = () => { if (original?.catalogue?.id === s.id) document.getElementById("openingPlay").click(); };
-      if (item.lazy && !item.score) {
-        const once = (ev) => { if (ev.detail === s.id) { window.removeEventListener("lazy-score", once); setTimeout(go, 30); } };
-        window.addEventListener("lazy-score", once);
-        chooseComposer(item.composer, s.id);
-      } else { chooseComposer(item.composer, s.id); go(); }
-    };
-    box.append(b);
+  const labels = {
+    "名曲": ["Picks", "Selección", "Destaques", "Tipps", "Sélection", "추천", "精选"],
+    "お気に入り": ["Favorites", "Favoritos", "Favoritos", "Favoriten", "Favoris", "즐겨찾기", "收藏"],
+    "最近の曲": ["Recent", "Recientes", "Recentes", "Zuletzt", "Récents", "최근 곡", "最近播放"],
+    "この曲をお気に入りに追加": ["Add this piece to favorites", "Añadir esta pieza a favoritos", "Adicionar esta peça aos favoritos", "Stück zu Favoriten hinzufügen", "Ajouter ce morceau aux favoris", "이 곡을 즐겨찾기에 추가", "收藏这首曲目"],
+    "お気に入りから外す": ["Remove from favorites", "Quitar de favoritos", "Remover dos favoritos", "Aus Favoriten entfernen", "Retirer des favoris", "즐겨찾기에서 삭제", "取消收藏"],
+    "曲名の横のハートを押すと、ここに曲が並びます。": ["Tap the heart next to a piece to save it here.", "Toca el corazón junto al título para guardarlo aquí.", "Toque no coração ao lado do título para salvá-lo aqui.", "Tippe auf das Herz neben einem Stück, um es hier zu speichern.", "Touchez le cœur à côté du morceau pour le garder ici.", "곡명 옆의 하트를 누르면 여기에 저장됩니다.", "点击曲名旁的爱心即可收藏。"],
+    "再生した曲がここに並びます。": ["Pieces you play will appear here.", "Aquí aparecerán las piezas que escuches.", "As peças ouvidas aparecerão aqui.", "Gespielte Stücke erscheinen hier.", "Les morceaux écoutés apparaîtront ici.", "재생한 곡이 여기에 표시됩니다.", "播放过的曲目会显示在这里。"],
+    "再生履歴を消す": ["Clear listening history", "Borrar historial", "Limpar histórico", "Verlauf löschen", "Effacer l’historique", "재생 기록 삭제", "清空播放记录"],
+    "このブラウザの再生履歴を消しますか？": ["Clear the listening history in this browser?", "¿Borrar el historial de este navegador?", "Limpar o histórico neste navegador?", "Verlauf in diesem Browser löschen?", "Effacer l’historique d’écoute dans ce navigateur ?", "이 브라우저의 재생 기록을 삭제할까요?", "要清空此浏览器中的播放记录吗？"],
+    "再生できませんでした。もう一度お試しください。": ["Could not play this piece. Please try again.", "No se pudo reproducir. Inténtalo de nuevo.", "Não foi possível tocar a peça. Tente novamente.", "Wiedergabe fehlgeschlagen. Bitte erneut versuchen.", "Lecture impossible. Veuillez réessayer.", "재생할 수 없습니다. 다시 시도해 주세요.", "无法播放，请重试。"],
+    "ブラウザに保存できないため、この画面を閉じると消えます。": ["Browser storage is unavailable. Changes last only until this page closes.", "Sin almacenamiento. Los cambios se perderán al cerrar la página.", "Sem armazenamento. As alterações serão perdidas ao fechar a página.", "Speichern nicht möglich. Änderungen gehen beim Schließen verloren.", "Stockage indisponible. Les modifications seront perdues à la fermeture.", "저장할 수 없어 창을 닫으면 변경 사항이 사라집니다.", "浏览器无法保存，更改仅保留至页面关闭。"]
+  };
+  for (const [ja, values] of Object.entries(labels)) {
+    SA_I18N.EXACT[ja] = values[0];
+    ["es","pt","de","fr","ko","zh"].forEach((l, i) => { SA_I18N.X[l][values[0]] = values[i + 1]; });
   }
+  const box = $("shelf"), heart = $("favoriteWork"), clear = $("clearRecent");
+  const tabs = [...document.querySelectorAll(".shelf-tabs [data-list]")];
+  const catalog = new Map(searchableEditions.map(item => [item.id, item]));
+  const keys = { saved: "sa-favorites-v1", recent: "sa-history-v1" };
+  const activeId = () => original?.catalogue?.id ?? (original?.edition === historicalEdition ? 40 : null);
+  function read(name) {
+    try {
+      const ids = JSON.parse(localStorage.getItem(keys[name]));
+      if (Array.isArray(ids)) return [...new Set(ids.filter(id => catalog.has(id)))].slice(0, name === "recent" ? 12 : catalog.size);
+    } catch {}
+    return [];
+  }
+  let view = "picks";
+  const lists = { saved: read("saved"), recent: read("recent") };
+  function update(name, ids) {
+    lists[name] = ids;
+    try { localStorage.setItem(keys[name], JSON.stringify(ids)); }
+    catch { $("shelfStatus").textContent = "ブラウザに保存できないため、この画面を閉じると消えます。"; }
+    if (view === name) paint();
+    else sync();
+  }
+  function sync() {
+    const id = activeId(), saved = lists.saved.includes(id);
+    heart.hidden = !catalog.has(id);
+    heart.setAttribute("aria-pressed", String(saved));
+    heart.title = saved ? "お気に入りから外す" : "この曲をお気に入りに追加";
+    heart.setAttribute("aria-label", heart.title);
+    for (const b of box.querySelectorAll("button")) b.setAttribute("aria-pressed", String(Number(b.dataset.id) === id));
+  }
+  function paint() {
+    const rows = view === "picks" ? SHELF : lists[view].map(id => ({ id }));
+    for (const tab of tabs) {
+      const selected = tab.dataset.list === view;
+      tab.setAttribute("aria-pressed", String(selected));
+      if (selected) box.setAttribute("aria-labelledby", tab.id);
+    }
+    clear.hidden = view !== "recent" || !rows.length;
+    const frag = document.createDocumentFragment();
+    for (const s of rows) {
+      const item = catalog.get(s.id);
+      if (!item) continue;
+      const button = document.createElement("button");
+      button.type = "button"; button.className = "shelf-card"; button.dataset.id = item.id;
+      const title = document.createElement("b"), composer = document.createElement("span");
+      title.textContent = s.label || japaneseTitles[item.id] || item.title;
+      composer.textContent = s.who || composerNames[item.composer] || "バッハ";
+      button.append(title, composer);
+      if (s.ens) {
+        const ensemble = document.createElement("small");
+        ensemble.textContent = ENSEMBLES.find(e => e.id === s.ens)?.name || "";
+        button.append(ensemble);
+      }
+      button.onclick = () => playLibraryPiece(item, s.ens);
+      frag.append(button);
+    }
+    if (!rows.length) {
+      const empty = document.createElement("p");
+      empty.className = "shelf-empty";
+      empty.textContent = view === "saved" ? "曲名の横のハートを押すと、ここに曲が並びます。" : "再生した曲がここに並びます。";
+      frag.append(empty);
+    }
+    const focused = box.contains(document.activeElement) && document.activeElement.dataset.id;
+    box.replaceChildren(frag);
+    box.scrollLeft = 0;
+    sync();
+    if (focused) box.querySelector('[data-id="' + focused + '"]')?.focus({ preventScroll: true });
+  }
+  for (const tab of tabs) tab.onclick = () => { view = tab.dataset.list; paint(); };
+  heart.onclick = () => {
+    const id = activeId(), ids = lists.saved;
+    if (catalog.has(id)) update("saved", ids.includes(id) ? ids.filter(i => i !== id) : [id, ...ids]);
+  };
+  clear.onclick = () => {
+    const message = "このブラウザの再生履歴を消しますか？";
+    if (!confirm(__i18n.get() === "ja" ? message : __i18n.x(message))) return;
+    update("recent", []);
+    $("recentShelf").focus({ preventScroll: true });
+  };
+  document.addEventListener("sa:score-loaded", sync);
+  document.addEventListener("sa:playback-started", () => {
+    const id = activeId();
+    if (catalog.has(id) && lists.recent[0] !== id) update("recent", [id, ...lists.recent.filter(i => i !== id)].slice(0, 12));
+  });
+  window.addEventListener("storage", (event) => {
+    for (const name of Object.keys(keys)) if (!event.key || event.key === keys[name]) {
+      lists[name] = read(name);
+      if (view === name) paint(); else sync();
+    }
+  });
+  paint();
 })();
 
 </script>
@@ -8388,12 +8555,7 @@ body { padding-bottom: calc(var(--dock-h) + 36px + env(safe-area-inset-bottom));
     const pool = archiveEditions.filter((e) => e && e.id != null && e.id !== original?.catalogue?.id && (e.score || e.lazy));
     if (!pool.length) return;
     const item = pool[Math.floor(Math.random() * pool.length)];
-    const go = () => { if (original?.catalogue?.id === item.id) q("#openingPlay")?.click(); };
-    if (item.lazy && !item.score) {
-      const once = (ev) => { if (ev.detail === item.id) { window.removeEventListener("lazy-score", once); setTimeout(go, 30); } };
-      window.addEventListener("lazy-score", once);
-      chooseComposer(item.composer, item.id);
-    } else { chooseComposer(item.composer, item.id); setTimeout(go, 30); }
+    playLibraryPiece(item);
   }
   window.saShuffle = shuffle;
   if (dock) {
@@ -9636,7 +9798,7 @@ const AXP_T={ja:['◎ 映像プレビュー','大きく','小さく','大きい�
  fr:['◎ Aperçu visuel','Plus grand','Plus petit','Ouvrir en grand','Fermer'],ko:['◎ 영상 미리보기','크게','작게','큰 창으로 열기','닫기'],
  pt:['◎ Prévia visual','Maior','Menor','Abrir em janela inteira','Fechar'],zh:['◎ 影像预览','放大','缩小','在大窗口中打开','关闭']};
 const TX=i=>{const l=(document.documentElement.lang||'ja').toLowerCase().slice(0,2);return (AXP_T[l]||AXP_T.en)[i]};
-const AXP_BOTTOM='100px',URL0=CFG.url,ENSURE=()=>(job=job||ensure()),OPEN_FULL=()=>{const w=window.open(CFG.url,'axiom-vision');if(!w)return;ENSURE().then(s=>s.windows.add(w)).catch(()=>{job=null})};
+const AXP_BOTTOM='var(--preview-bottom,100px)',URL0=CFG.url,ENSURE=()=>(job=job||ensure()),OPEN_FULL=()=>{const w=window.open(CFG.url,'axiom-vision');if(!w)return;ENSURE().then(s=>s.windows.add(w)).catch(()=>{job=null})};
 /* AXIOM VISION のプレビュー小窓（共通）：OPEN_FULL・ENSURE・URL0・TX を差し込んで使う */
 let axpBox=null,axpBig=false;
 function axpClose(){if(axpBox){axpBox.remove();axpBox=null}const b=document.getElementById('axlPreviewBtn');if(b)b.setAttribute('aria-pressed','false')}
@@ -9659,11 +9821,18 @@ function axpOpen(){
  ENSURE().then(s=>{if(s&&s.embed&&fr.contentWindow)s.embed(fr)}).catch(e=>{ttl.textContent='◎ AXIOM VISION — '+(e.message||e)});
 }
 
-(()=>{const b=document.createElement('button');b.id='axlPreviewBtn';b.type='button';b.setAttribute('aria-pressed','false');b.textContent=TX(0);
- b.style.cssText='position:fixed;right:14px;bottom:104px;z-index:9997;padding:9px 14px;border-radius:999px;border:1px solid #e6c27a;background:#1c1a17;color:#f2ede4;font:13px system-ui,sans-serif;box-shadow:0 6px 20px #0008;cursor:pointer';
- b.onclick=()=>{axpOpen();b.hidden=!!axpBox};document.body.appendChild(b);
- const o=axpClose;axpClose=function(){o();b.hidden=false};
- new MutationObserver(()=>{b.textContent=TX(0)}).observe(document.documentElement,{attributes:true,attributeFilter:['lang']});
+(()=>{
+ const b=document.createElement('button');
+ b.id='axlPreviewBtn';b.type='button';b.setAttribute('aria-pressed','false');
+ b.innerHTML='<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="1.5" y="4" width="21" height="16" rx="4"/><path d="M4 12h3l2-4 4 8 3-6 1 2h3" stroke-linejoin="round"/></svg><span></span>';
+ const label=()=>{b.title=TX(0).replace(/^◎ /,'');b.setAttribute('aria-label',b.title);b.lastChild.textContent=b.title};
+ label();
+ new MutationObserver(label).observe(document.documentElement,{attributes:true,attributeFilter:['lang']});
+ const mobile=matchMedia('(max-width:1060px)');
+ const place=()=>{if(mobile.matches)document.querySelector('.headTools').prepend(b);else document.body.append(b)};
+ place();mobile.addEventListener('change',place);
+ b.onclick=()=>{axpOpen();b.hidden=!!axpBox};
+ const close=axpClose;axpClose=function(){close();b.hidden=false;b.focus({preventScroll:true})};
 })();
 })(); /*</ssa-axiom-link>*/</script>
 </body>
