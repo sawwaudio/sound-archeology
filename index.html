@@ -595,7 +595,10 @@ body.midiLearn .midiPending { outline: 3px solid var(--chords) !important; box-s
 .shelf-tabs .shelf-clear { margin-left:auto; display:grid; place-items:center; }
 .shelf-tabs svg { width:18px; height:18px; }
 .shelf-empty { display:flex; align-items:center; width:100%; min-height:88px; padding:12px 16px; font-size:.9rem; color:var(--ink-2); background:var(--sunk); border-radius:16px; }
-#shelfStatus:not(:empty) { margin:6px 0; font-size:.88rem; color:var(--ink-2); }
+#shelfStatus:not(:empty) { display:flex; flex-wrap:wrap; align-items:center; gap:6px 12px; margin:6px 0; font-size:.88rem; color:var(--ink-2); overflow-wrap:anywhere; }
+#shelfStatus span { flex:1 1 145px; }
+#shelfStatus b { display:block; color:var(--ink); }
+#shelfRetry { min-height:44px; border:1px solid var(--line); border-radius:12px; padding:0 14px; color:var(--chords); background:var(--raised); }
 #favoriteWork { flex:none; display:grid; place-items:center; color:var(--ink-2); background:none; border:0; padding:0; width:44px; height:44px; margin:-10px -8px -10px 0; }
 #favoriteWork svg { width:23px; height:23px; fill:none; stroke:currentColor; stroke-width:1.8; }
 #favoriteWork[aria-pressed="true"] svg { fill:var(--melody); stroke:var(--melody); }
@@ -2160,15 +2163,16 @@ function velocityGain(v) {
 // One stereo master strip per output. Reels snapshot the settings at capture time.
 const masterMix = { gain: 1, cutoffHz: 20000 };
 let liveStrip;
-function makeMasterStrip(context, destination) {
+function makeMasterStrip(context, destination, level = masterMix.gain) {
   const filter = context.createBiquadFilter();
   const gain = context.createGain();
   filter.type = "lowpass";
   filter.Q.value = Math.SQRT1_2;
   filter.frequency.value = Math.min(context.sampleRate / 2, masterMix.cutoffHz);
-  gain.gain.value = masterMix.gain;
-  filter.connect(gain);
-  gain.connect(destination);
+  gain.gain.value = level;
+  // The offline strip keeps its existing path. In live mode connectStudio
+  // places the same fader downstream of all returns, including DAWW.
+  if (destination) { filter.connect(gain); gain.connect(destination); }
   return {filter, gain};
 }
 function updateMix() {
@@ -2177,7 +2181,15 @@ function updateMix() {
   $("gainReadout").textContent = Math.round(masterMix.gain * 100) + "%";
   $("cutoffReadout").textContent = (masterMix.cutoffHz / 1000).toFixed(1) + " kHz";
   if (!liveStrip) return;
-  liveStrip.gain.gain.setTargetAtTime(masterMix.gain, ctxAudio.currentTime, .015);
+  const param = liveStrip.gain.gain, now = ctxAudio.currentTime;
+  const level = param.value;
+  param.cancelScheduledValues(now);
+  // A short finite ramp reaches digital silence. An already suspended graph
+  // must resume at the requested level rather than fading from the old one.
+  if (ctxAudio.state === "running") {
+    param.setValueAtTime(level, now);
+    param.linearRampToValueAtTime(masterMix.gain, now + .015);
+  } else param.setValueAtTime(masterMix.gain, now);
   liveStrip.filter.frequency.setTargetAtTime(Math.min(ctxAudio.sampleRate / 2, masterMix.cutoffHz), ctxAudio.currentTime, .015);
 }
 $("masterGain").oninput = $("cutoffHz").oninput = updateMix;
@@ -2752,7 +2764,7 @@ async function ensure(){if(bus)return true;const c=ctxOk();if(!c)return false;aw
 const len=ch=>ch.buf?ch.buf.duration:0;
 // 自律演奏を止めていても、ルーパーは鳴らし続ける（pause() はルーパーが動いている間は ctx を止めない）
 const active=()=>chs.some(c=>c.state==='play'||c.state==='rec'||c.state==='dub');
-function wake(){const c=ctxOk();if(!c)return;try{if(c.state!=='running')c.resume()}catch(e){}const g=master._output.gain;if(g.value<.5){g.cancelScheduledValues(c.currentTime);g.setTargetAtTime(1,c.currentTime,.02)}}
+function wake(){const c=ctxOk();if(!c)return;try{if(c.state!=='running')c.resume()}catch(e){}}
 function phase(ch){if(!ch.src)return ch.off0||0;const c=ctxOk(),L=len(ch);let p=(ch.off0+(c.currentTime-ch.t0)*ch.speed)%L;if(p<0)p+=L;return ch.rev?L-p:p} // 正方向の位置（秒）
 function stopSrc(ch){if(ch.src){const s=ch.src;ch.off0=phase(ch);ch.src=null;try{s.stop()}catch(e){}try{s.disconnect()}catch(e){}}}
 function startSrc(ch,fwd){const c=ctxOk();if(!c||!ch.buf)return;stopSrc(ch);const L=len(ch);fwd=((fwd%L)+L)%L;const b=ch.rev?(ch.rbuf||(ch.rbuf=reversed(c,ch.buf))):ch.buf,off=ch.rev?L-fwd:fwd;
@@ -3003,8 +3015,8 @@ function connectLiveSpace(c) {
 }
 function rebuildLiveRack(c) {
   const old = liveRack;
-  liveRack = makeSpaceRack(c, studio.limTrim ?? c.destination, spaceSettings, tempo);
-  const from = studio.pedalOut ?? liveStrip.gain; // ペダルボードの後ろにつなぐ
+  liveRack = makeSpaceRack(c, studio.limTrim, spaceSettings, tempo);
+  const from = studio.pedalOut; // ペダルボードの後ろにつなぐ
   from.disconnect();
   from.connect(liveRack.input);
   if (old) { // let the old tail fade instead of cutting it
@@ -3032,13 +3044,13 @@ function applySpace(next) {
 }
 // 書き出し・録画用の流れ（生の再生と同じ：チャンネル → マスター → ペダル → 拍のエフェクト＋空間）。
 // 返す値：{strip, droneBus, rack, lanes, laneFor(role)}。ペダルの AudioWorklet を読み込んでから作る。
-async function makeOutputChain(c, destination, bpm) {
+async function makeOutputChain(c, destination, bpm, level = masterMix.gain) {
   await fxCalReady;
   if (pedalCount()) await SAE_PEDALS.ensureWorklet(c).catch(() => {});
   const rack = makeSpaceRack(c, destination, spaceSettings, bpm, 0);
   const pedals = makePedalChain(c, studioPedals.chain);
   pedals.output.connect(rack.input);
-  const strip = makeMasterStrip(c, pedals.input);
+  const strip = makeMasterStrip(c, pedals.input, level);
   const lanes = makeLanes(c, strip.filter, bpm, 0, true);
   const droneBus = c.createGain();
   droneBus.gain.value = spaceSettings.drone;
@@ -3096,11 +3108,11 @@ if (typeof HTMLElement !== "undefined" && document.getElementById("spacePanel") 
     <script>/* src/studio.js */
 // スタジオ：楽譜の声部ごとのミキサー、ペダルボード、サンプラー、ルーパーを1本の音の流れにまとめる（機材は SAE：src/sae-studio.js）。
 //   ピアノの音 ─┬ 旋律 ┐
-//               ├ 伴奏 ├─ マスター（音量・高域） ─ ペダルボード（最大8台） ─ 拍のエフェクト＋空間 ─ 出口の手前（ルーパーが録る） ─ 出口
-//               ├ 低音 │                                                                                   ルーパーの音 ┘
+//               ├ 伴奏 ├─ 高域 ─ ペダルボード ─ 拍のエフェクト＋空間 ─ 録音点 ─┬─ 全体音量 ─ 最終リミッター ─ 出口・映像
+//               ├ 低音 │                                ルーパー・DAWW ─┘
 //   ドローン ───┤ ドローン
 //   サンプラー ─┘ サンプラー
-// 生の再生・試聴見本・縦動画は同じ流れを通る（makeOutputChain）。
+// 試聴見本と縦動画の書き出しは従来の makeOutputChain を使う。
 
 const STUDIO_CH = ["melody", "inner", "bass", "drone", "sampler"];
 const studioMix = Object.fromEntries(STUDIO_CH.map((k) => [k, { ...MIX_DEFAULT, cfxType: "space" }]));
@@ -3108,7 +3120,7 @@ const studioMix = Object.fromEntries(STUDIO_CH.map((k) => [k, { ...MIX_DEFAULT, 
 // それぞれ最大8台・同じ種類は1台まで（SAE と同じ決まり）。全体の列は studioPedals.chain、声部の列は studioPedals.chains[声部]。
 const PEDAL_TARGETS = ["master", "melody", "inner", "bass", "sampler"];
 const studioPedals = { chain: [], chains: { melody: [], inner: [], bass: [], sampler: [] }, target: "master" };
-const studio = { lanes: {}, pedals: new Map(), lanePedals: {}, pedalIn: null, pedalOut: null, limTrim: null, output: null };
+const studio = { lanes: {}, pedals: new Map(), lanePedals: {}, pedalIn: null, pedalOut: null, limTrim: null, output: null, monitor: null };
 const pedalChainOf = (t = studioPedals.target) => (t === "master" ? studioPedals.chain : (studioPedals.chains[t] ??= []));
 const pedalMapOf = (t = studioPedals.target) => (t === "master" ? studio.pedals : (studio.lanePedals[t] ??= new Map()));
 const roleLane = (r) => (r === "chords" ? "inner" : STUDIO_CH.includes(r) ? r : "inner");
@@ -3153,22 +3165,51 @@ function makePedalChain(c, chain) {
 }
 
 // ── 生の再生 ──
+// Match SAE's output stage. The compressor controls sustained overload.
+// Reciprocal trims preserve quiet signals even with automatic makeup gain.
+// A smooth, bounded curve catches isolated peaks before the attack settles.
+function createOutputLimiter(c) {
+  const input = c.createGain(), trim = c.createGain();
+  const comp = c.createDynamicsCompressor(), output = c.createWaveShaper();
+  input.gain.value = 10 ** (4.5 / 20);
+  trim.gain.value = 1 / input.gain.value;
+  comp.threshold.value = 0;
+  comp.knee.value = 0;
+  comp.ratio.value = 20;
+  comp.attack.value = .0005;
+  comp.release.value = .12;
+  const ceiling = 10 ** (-3 / 20), knee = .64, curve = new Float32Array(4097);
+  for (let i = 0; i < curve.length; i++) {
+    const x = 2 * i / (curve.length - 1) - 1, a = Math.abs(x);
+    const t = Math.min(1, (a - knee) / (2 * (ceiling - knee)));
+    curve[i] = a <= knee ? x : Math.sign(x) * (knee + (ceiling - knee) * t * (2 - t));
+  }
+  output.curve = curve;
+  output.oversample = "none";
+  input.connect(comp); comp.connect(trim); trim.connect(output);
+  return { input, output };
+}
 function connectStudio(c) {
   if (studio.output) return;
-  studio.output = c.createGain();
-  studio.output.connect(c.destination);
+  // Browsers may restore form values on navigation without an input event.
+  updateMix();
+  liveStrip = makeMasterStrip(c);
+  const guard = createOutputLimiter(c);
+  studio.output = liveStrip.gain;
+  studio.output.connect(guard.input);
+  studio.monitor = guard.output;
+  studio.monitor.connect(c.destination);
   studio.limTrim = c.createGain();
   studio.limTrim.connect(studio.output);
   studio.lanes = makeLanes(c, liveStrip.filter, tempo);
   studio.pedalIn = c.createGain();
   studio.pedalOut = c.createGain();
-  liveStrip.gain.disconnect();
-  liveStrip.gain.connect(studio.pedalIn);
+  liveStrip.filter.connect(studio.pedalIn);
   rewirePedals(c);
   for (const k of Object.keys(studioPedals.chains)) rewireLane(c, k);
   // ルーパー（SAE）が参照する入口・出口
   ctx = c;
-  master = { _limTrim: studio.limTrim, _output: studio.output };
+  master = { _limTrim: studio.limTrim, _output: studio.output, _monitor: studio.monitor };
   SAE_PEDALS.ensureWorklet(c).catch(() => {});
 }
 function rewirePedals(c, t = "master") {
@@ -3364,13 +3405,11 @@ let playbackRequest = 0;
 async function audio() {
   if (!ctxAudio)
     ctxAudio = new (window.AudioContext || window.webkitAudioContext)();
-  if (ctxAudio.state === "suspended") await ctxAudio.resume();
-  if (!liveStrip) {
-    liveStrip = makeMasterStrip(ctxAudio, ctxAudio.destination);
-    await fxCalReady;
-    connectStudio(ctxAudio);
-    connectLiveSpace(ctxAudio);
-  } else if (liveRack.bpm !== tempo) applySpace({});
+  if (ctxAudio.state === "suspended" || ctxAudio.state === "interrupted") await ctxAudio.resume();
+  connectStudio(ctxAudio);
+  await fxCalReady;
+  if (!liveRack) connectLiveSpace(ctxAudio);
+  else if (liveRack.bpm !== tempo) applySpace({});
   await prepareInstrument(ctxAudio);
   return ctxAudio;
 }
@@ -6563,7 +6602,7 @@ Object.assign(T,{"聴く": ["Listen", "Escuchar", "Ouvir", "Hören", "Écouter",
     let v = injected;
     if (typeof v !== "number") {
       if (!box || !c || c.state !== "running" || !studio.output || ![studioPedals.chain, ...Object.values(studioPedals.chains)].some((c) => c.some((e) => e.on))) { lvBase = 0; return { idle: true }; }
-      if (!lvAn) { lvAn = c.createAnalyser(); lvAn.fftSize = 2048; studio.output.connect(lvAn); }
+      if (!lvAn) { lvAn = c.createAnalyser(); lvAn.fftSize = 2048; studio.monitor.connect(lvAn); }
       lvAn.getFloatTimeDomainData(lvBuf);
       let e = 0;
       for (const x of lvBuf) e += x * x;
@@ -6899,7 +6938,16 @@ async function playLibraryPiece(item, ensemble) {
     chooseComposer(item.composer, item.id);
     $("openingPlay").click();
   } catch {
-    if (turn === libraryRequest) status.textContent = "再生できませんでした。もう一度お試しください。";
+    if (turn !== libraryRequest) return;
+    if (!current()) { status.textContent = ""; return; }
+    const description = document.createElement("span"), title = document.createElement("b");
+    title.textContent = japaneseTitles[item.id] || item.title;
+    description.append(title, "再生できませんでした。");
+    const retry = document.createElement("button");
+    retry.type = "button"; retry.id = "shelfRetry";
+    retry.textContent = "もう一度再生";
+    retry.onclick = () => playLibraryPiece(item, ensemble);
+    status.replaceChildren(description, retry);
   }
 }
 
@@ -6929,7 +6977,8 @@ const SHELF = [
     "再生した曲がここに並びます。": ["Pieces you play will appear here.", "Aquí aparecerán las piezas que escuches.", "As peças ouvidas aparecerão aqui.", "Gespielte Stücke erscheinen hier.", "Les morceaux écoutés apparaîtront ici.", "재생한 곡이 여기에 표시됩니다.", "播放过的曲目会显示在这里。"],
     "再生履歴を消す": ["Clear listening history", "Borrar historial", "Limpar histórico", "Verlauf löschen", "Effacer l’historique", "재생 기록 삭제", "清空播放记录"],
     "このブラウザの再生履歴を消しますか？": ["Clear the listening history in this browser?", "¿Borrar el historial de este navegador?", "Limpar o histórico neste navegador?", "Verlauf in diesem Browser löschen?", "Effacer l’historique d’écoute dans ce navigateur ?", "이 브라우저의 재생 기록을 삭제할까요?", "要清空此浏览器中的播放记录吗？"],
-    "再生できませんでした。もう一度お試しください。": ["Could not play this piece. Please try again.", "No se pudo reproducir. Inténtalo de nuevo.", "Não foi possível tocar a peça. Tente novamente.", "Wiedergabe fehlgeschlagen. Bitte erneut versuchen.", "Lecture impossible. Veuillez réessayer.", "재생할 수 없습니다. 다시 시도해 주세요.", "无法播放，请重试。"],
+    "再生できませんでした。": ["Could not play this piece.", "No se pudo reproducir esta pieza.", "Não foi possível tocar a peça.", "Wiedergabe fehlgeschlagen.", "Lecture impossible.", "재생할 수 없습니다.", "无法播放此曲。"],
+    "もう一度再生": ["Retry", "Reintentar", "Tentar novamente", "Erneut versuchen", "Réessayer", "다시 재생", "重试"],
     "ブラウザに保存できないため、この画面を閉じると消えます。": ["Browser storage is unavailable. Changes last only until this page closes.", "Sin almacenamiento. Los cambios se perderán al cerrar la página.", "Sem armazenamento. As alterações serão perdidas ao fechar a página.", "Speichern nicht möglich. Änderungen gehen beim Schließen verloren.", "Stockage indisponible. Les modifications seront perdues à la fermeture.", "저장할 수 없어 창을 닫으면 변경 사항이 사라집니다.", "浏览器无法保存，更改仅保留至页面关闭。"]
   };
   for (const [ja, values] of Object.entries(labels)) {
@@ -7719,7 +7768,7 @@ if (typeof document !== "undefined" && document.getElementById("listenReel")) {
   async function noteOn(m, vel) {
     if (typeof ctxAudio === "undefined" || !ctxAudio || !studio.lanes?.melody) { await audio(); }
     const c = ctxAudio, g = c.createGain();
-    g.connect(laneFor("melody") || c.destination);
+    g.connect(laneFor("melody"));
     sound(c, m, c.currentTime + 0.003, 12, 0.5, g, null, Math.max(0.08, vel));
     const old = midi.held.get(m);
     if (old) release(old);
@@ -7869,7 +7918,7 @@ if (typeof document !== "undefined" && document.getElementById("listenReel")) {
 // SAE の setup() 相当：音声の文脈を用意する（DAWW を開く時は audio() を待ってから使う）
 function setup() {
   if (!ctxAudio) ctxAudio = new (window.AudioContext || window.webkitAudioContext)();
-  if (!ctx) ctx = ctxAudio;
+  connectStudio(ctxAudio);
   audio();
 }
 function rightsAllowed() { return true; } // 収録した楽譜はパブリックドメインまたは帰属表示つきの許諾で、書き出しを妨げない
@@ -7929,7 +7978,9 @@ async function renderPassage(ps, seed) {
   const beat = 60 / ps.bpm, span = ps.end - ps.start, rate = 44100;
   const off = new OfflineAudioContext(2, Math.ceil((span * beat + 2.5) * rate), rate);
   await prepareInstrument(off);
-  const { droneBus, laneFor: laneOf } = await makeOutputChain(off, off.destination, ps.bpm);
+  // DAWW stores this as an input to the live master. Do not bake a temporary
+  // monitor level (even mute) into the reusable source or apply it twice.
+  const { droneBus, laneFor: laneOf } = await makeOutputChain(off, off.destination, ps.bpm, 1);
   const amp = Math.min(0.6, 1 / Math.sqrt(Math.max(1, ps.voices.length)));
   const raw = ps.voices.flatMap((v) => v.notes.map((n) => ({ ...n, role: v.id === "chords" ? "inner" : v.id === "all" ? undefined : v.id })))
     .filter((n) => n.t < ps.end && n.t + n.d > ps.start);
@@ -7989,7 +8040,7 @@ window.SAE_DAW_STRINGS={"DAWW — 並べて、重ねて、曲にする": "DAWW �
    ・保存：この端末の IndexedDB（'saww-daw'）に自動保存。プロジェクトは複数（新規・名前・複製・削除は2回押し）。元に戻す／やり直し（100手）。
    ・書き出し：WAV（24bit）＋使った録音のクレジット（.txt）。書き出しの権限（exportGate 'audio'）と、いまの商用モードで使えない録音の除外に従う。
    ・操作：スペース 再生／停止、R 録音、L ループ、Shift+L 選択区間をループ、M ミュート、S 分割、⌘D 複製、Delete、⌘Z／⇧⌘Z、+／− 拡大縮小、矢印で移動、ピンチ・⌘＋ホイールで拡大。
-   ・音の通り道：DAWW → 安全のためのコンプ → master._output（リミッターの後。ルーパーと同じ）。録音は master._limTrim から（DAWW の音は入らない）。 */
+   ・音の通り道：DAWW → 安全のためのコンプ → master._output（全体音量）→ 最終リミッター。録音は master._limTrim から（DAWW の音は入らない）。 */
 (()=>{
  const labels={
   "複数選択":["Multi-select","Selección múltiple","Seleção múltipla","Mehrfachauswahl","Sélection multiple","다중 선택","多选"],
@@ -8058,7 +8109,7 @@ function after(fromB){sel=new Set([...sel].filter(id=>P.clips.some(c=>c.id===id)
 let bus=null,comp=null,tn=new Map(),playingNow=()=>!!run,run=null,metroBuf=null;
 function ensureAudio(){if(!ctx)setup();try{if(ctx.state!=='running')ctx.resume()}catch(e){}if(bus)return;
  comp=ctx.createDynamicsCompressor();comp.threshold.value=-3;comp.ratio.value=12;comp.attack.value=.003;comp.release.value=.12;bus=ctx.createGain();bus.connect(comp);comp.connect(master._output)}
-function wake(){try{if(ctx.state!=='running')ctx.resume()}catch(e){}const g=master._output.gain;if(g.value<.5){g.cancelScheduledValues(ctx.currentTime);g.setTargetAtTime(1,ctx.currentTime,.02)}}
+function wake(){try{if(ctx.state!=='running')ctx.resume()}catch(e){}}
 function trackNode(t){let n=tn.get(t.id);if(!n){n={g:ctx.createGain(),p:ctx.createStereoPanner(),a:ctx.createAnalyser()};n.a.fftSize=512;n.g.connect(n.p);n.p.connect(n.a);n.a.connect(bus);tn.set(t.id,n)}return n}
 function mixUpdate(){if(!bus)return;const solo=P.tracks.some(t=>t.solo);for(const t of P.tracks){const n=trackNode(t),on=!t.mute&&(!solo||t.solo);n.g.gain.setTargetAtTime(on?t.vol*t.vol*1.25:0,ctx.currentTime,.02);n.p.pan.setTargetAtTime(t.pan,ctx.currentTime,.02)}}
 const clipEndB=c=>c.start+s2b(c.len);
@@ -8106,9 +8157,9 @@ function playClip(c,when,u,d,dest,cx){const s=c.src,k=keyOf(s),b0=bufs.get(k);if
  src.connect(g);g.connect(dest);return {src,g}}
 function revOff(b){const r=new AudioBuffer({numberOfChannels:b.numberOfChannels,length:b.length,sampleRate:b.sampleRate});for(let c=0;c<b.numberOfChannels;c++){const d=b.getChannelData(c).slice();d.reverse();r.copyToChannel(d,c)}return r}
 // 先読みの予約：25ms ごとに 0.3 秒先まで。ループの境目では、次の周回として予約する
-function start(fromB){ensureAudio();wake();mixUpdate();for(const c of P.clips)loadSrc(c.src).catch(()=>{});
+function start(fromB){stopPreview();ensureAudio();wake();mixUpdate();for(const c of P.clips)loadSrc(c.src).catch(()=>{});
  const t0=ctx.currentTime+.08;run={t0,b0:fromB==null?P.playhead:fromB,done:new Set(),live:[],until:t0,timer:0,iter:0};tick();run.timer=setInterval(tick,25);draw();transportUI()}
-function stop(){if(!run)return;clearInterval(run.timer);const t=ctx.currentTime;for(const v of run.live){try{v.g.gain.cancelScheduledValues(t);v.g.gain.setTargetAtTime(0,t,.012);v.src.stop(t+.08)}catch(e){}}P.playhead=posB();run=null;if(rec)recStop();transportUI();draw()}
+function stop(){stopPreview();if(!run)return;clearInterval(run.timer);const t=ctx.currentTime;for(const v of run.live){try{v.g.gain.cancelScheduledValues(t);v.g.gain.setTargetAtTime(0,t,.012);v.src.stop(t+.08)}catch(e){}}P.playhead=posB();run=null;if(rec)recStop();transportUI();draw()}
 function resched(b=posB()){if(!run)return;const t=ctx.currentTime;for(const v of run.live){try{v.g.gain.cancelScheduledValues(t);v.g.gain.setTargetAtTime(0,t,.01);v.src.stop(t+.06)}catch(e){}}run.live=[];run.done.clear();run.t0=t+.05;run.b0=b;run.until=run.t0;run.iter=0;mixUpdate()}
 function mapB(t){if(!run)return P.playhead;let b=run.b0+s2b(t-run.t0);const L0=P.loop;
  // Rounding at fractional clip ends can otherwise leave tick() on the same boundary.
@@ -8208,10 +8259,37 @@ function renderBrowser(){const list=$('dawList');if(!list)return;list.textConten
   else for(const t of mineCache)items.push({s:{t:'take',id:t.id,name:t.name},n:t.name,sub:t.len?t.len.toFixed(1)+' s':'',ok:true})}catch(e){}
  for(const it of items){if(q&&!(it.n+' '+it.sub).toLowerCase().includes(q))continue;const b=E('button',{type:'button',class:'dawItem'+(placing&&JSON.stringify(placing)===JSON.stringify(it.s)?' on':''),role:'option',draggable:'true',disabled:!it.ok||undefined},E('strong',{text:it.n,'data-i18n-skip':true}),E('span',{class:'micro',text:it.sub,'data-i18n-skip':true}));
   b.addEventListener('dragstart',e=>{e.dataTransfer.setData('text/saww-src',JSON.stringify(it.s));e.dataTransfer.effectAllowed='copy'});
-  b.addEventListener('click',()=>{placing=placing&&JSON.stringify(placing)===JSON.stringify(it.s)?null:it.s;if(placing){prelisten(it.s);setStatus(LL('置きたい場所（トラックと時間）を押してください','Tap where to place it (track and time)'))}renderBrowser()});list.append(b)}
+  b.addEventListener('click',()=>{placing=placing&&JSON.stringify(placing)===JSON.stringify(it.s)?null:it.s;if(placing){prelisten(it.s);setStatus(LL('置きたい場所（トラックと時間）を押してください','Tap where to place it (track and time)'))}else stopPreview();renderBrowser()});list.append(b)}
  if(browserTab==='mine'&&!items.length)list.append(E('p',{class:'micro',text:'録音した音・読み込んだ音がここに出ます。'}))}
 let mineCache=[];async function refreshMine(){try{const d=await db();mineCache=await new Promise(res=>{const out=[];const c=d.transaction('audio').objectStore('audio').openCursor();c.onsuccess=()=>{const cur=c.result;if(cur){const v=cur.value;out.push({id:cur.key,name:v.name||cur.key,len:v.ch[0].length/v.sr});cur.continue()}else res(out)};c.onerror=()=>res(out)})}catch(e){}}
-let pre=null;async function prelisten(s){try{ensureAudio();wake();const src=await resolveSrc(s);const b=await loadSrc(src);if(pre)try{pre.stop()}catch(e){}pre=ctx.createBufferSource();const g=ctx.createGain();g.gain.value=.7;pre.buffer=b;pre.connect(g);g.connect(bus);pre.start(ctx.currentTime+.02,0,Math.min(4,b.duration))}catch(e){}}
+// A slow previous selection must not restart after cancel, stop or close.
+let pre=null,previewRequest=0;
+function stopPreview(){
+ ++previewRequest;
+ if(pre){
+  const {source,gain}=pre,t=ctx.currentTime;
+  gain.gain.setTargetAtTime(0,t,.005);
+  source.stop(t+.04);
+  pre=null
+ }
+}
+async function prelisten(s){
+ stopPreview();
+ const request=previewRequest;
+ try{
+  ensureAudio();wake();
+  const src=await resolveSrc(s),buffer=await loadSrc(src);
+  if(request!==previewRequest||!open)return;
+  const source=ctx.createBufferSource(),gain=ctx.createGain();
+  gain.gain.value=.7;source.buffer=buffer;
+  source.connect(gain);gain.connect(bus);
+  source.onended=()=>{if(pre?.source===source)pre=null};
+  source.start(ctx.currentTime+.02,0,Math.min(4,buffer.duration));
+  pre={source,gain}
+ }catch(e){
+  if(request===previewRequest)setStatus(LL('試聴できませんでした','Preview unavailable'))
+ }
+}
 async function resolveSrc(s){if(s.t!=='loop')return s;const b=__looper.buffer(s.i);const id=await storeAudio(b,LL('ルーパー ','Looper ')+(s.i+1));const t={t:'take',id,name:LL('ルーパー ','Looper ')+(s.i+1)};names.set('take:'+id,t.name);refreshMine();return t}
 async function dropAt(s,x,y){const ti=Math.floor((y+scrollY-RULER_H)/TRACK_H);const tr=P.tracks[clamp(ti,0,P.tracks.length-1)];if(!tr)return;const b=Math.max(0,snapB(bOfX(x)));
  try{const src=await resolveSrc(s);const buf=await loadSrc(src);touch();const c={id:newId(),tr:tr.id,start:b,src,off:0,len:Math.min(buf.duration,600),gain:1,fi:.01,fo:.03,loop:false,rev:false,st:0};P.clips.push(c);sel=new Set([c.id]);after()}catch(e){setStatus(LL('この音を読み込めませんでした','Could not load this sound'))}}
@@ -8350,7 +8428,7 @@ function dup(){const cs=P.clips.filter(c=>sel.has(c.id));if(!cs.length)return;to
 function del(){if(!sel.size)return;touch();P.clips=P.clips.filter(c=>!sel.has(c.id));sel.clear();after()}
 let clipboard=[];
 function keys(e){if(e.target.closest('input,select,textarea')&&e.key!=='Escape')return;const mod=e.metaKey||e.ctrlKey;const k=e.key;
- if(k===' '){e.preventDefault();run?stop():start()}else if(k==='Escape'){if(placing){placing=null;renderBrowser();draw()}else if(sel.size){sel.clear();renderInspector();draw()}else close()}
+ if(k===' '){e.preventDefault();run?stop():start()}else if(k==='Escape'){if(placing){placing=null;stopPreview();renderBrowser();draw()}else if(sel.size){sel.clear();renderInspector();draw()}else close()}
  else if(mod&&(k==='z'||k==='Z')){e.preventDefault();e.shiftKey?redo():undo()}else if(mod&&k==='y'){e.preventDefault();redo()}
  else if(mod&&k==='d'){e.preventDefault();dup()}else if(mod&&k==='c'){clipboard=P.clips.filter(c=>sel.has(c.id)).map(c=>JSON.parse(JSON.stringify(c)))}
  else if(mod&&k==='v'){if(!clipboard.length)return;touch();const b0=Math.min(...clipboard.map(c=>c.start)),ph=posB();const n=clipboard.map(c=>({...c,src:{...c.src},id:newId(),start:ph+(c.start-b0)}));P.clips.push(...n);sel=new Set(n.map(c=>c.id));after()}
@@ -8371,7 +8449,7 @@ function launcher(){const st=$('rack');if(!st||$('dawLauncher'))return;const car
  E('div',{class:'dawLTxt'},E('strong',{text:'DAWW — 並べて、重ねて、曲にする'}),E('p',{class:'micro',text:'楽譜の一節（聴き比べの A・B・C、旋律だけ、伴奏だけ、曲の冒頭）・ピアノの単音・ルーパー・いま鳴っている音を録ったものを、トラックに並べて編集し、WAV で書き出します。'})),
  E('button',{type:'button',class:'dawOpenBtn',id:'dawOpen',text:'DAWW を開く',onclick:openDaw}));const lead=st.querySelector('.groupLead');(lead||st.firstElementChild).after(card)}
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',launcher);else launcher();
-window.__daw={open:openDaw,close,active:()=>!!run||!!rec,state:()=>P,play:()=>start(),stop,record:recStart,recStop,add:async(s,trIndex,beat)=>{const src=await resolveSrc(s);const b=await loadSrc(src);touch();const c={id:newId(),tr:P.tracks[trIndex||0].id,start:beat||0,src,off:0,len:b.duration,gain:1,fi:.01,fo:.03,loop:false,rev:false,st:0};P.clips.push(c);after();return c.id},
+window.__daw={open:openDaw,close,active:()=>!!run||!!rec||!!pre,state:()=>P,play:()=>start(),stop,record:recStart,recStop,add:async(s,trIndex,beat)=>{const src=await resolveSrc(s);const b=await loadSrc(src);touch();const c={id:newId(),tr:P.tracks[trIndex||0].id,start:beat||0,src,off:0,len:b.duration,gain:1,fi:.01,fo:.03,loop:false,rev:false,st:0};P.clips.push(c);after();return c.id},
  select:ids=>{sel=new Set(ids);renderInspector();draw()},split,dup,del,undo,redo,exportMix,pos:posB,save,_tick:()=>tick(),zoom:zoomBy,keys};
 })();
 
@@ -8774,7 +8852,7 @@ body { padding-bottom: calc(var(--dock-h) + 36px + env(safe-area-inset-bottom));
     <script>/* src/sae-reel.js — リール・ショートの作成（SAE の動画の仕組みをそのまま転用）
    SAE（sawwaudio/audio-ecosystem, 公開版の本体スクリプト）の「リールを作る」の描画部分を、つなぎ先だけ変えて収録した：
    テンプレート（音の形・生成アート・音に反応・見入れる映像・Bio Motion）、WebGL2 のシェーダー、音の解析（低域・中域・高域・音量・立ち上がり）、
-   光の点滅を抑える設定、録画中は裏に回っても描き続ける時計、最後のクレジット。変えた点：音の取り出し口（このアプリの出口 master._output）、
+   光の点滅を抑える設定、録画中は裏に回っても描き続ける時計、最後のクレジット。変えた点：音の取り出し口（このアプリの出口 master._monitor）、
    画面の文字（曲名・作曲家・楽譜の版）、帰属表示、説明文（Instagram リール・YouTube ショート・TikTok）、五度圏と波形のテンプレートを追加。
    © 2026 SAW SOUND LAB. All rights reserved（SAE の LICENSE）。同じ所有者の指示で使用。 */
 (()=>{'use strict';
@@ -9286,11 +9364,11 @@ function reelDraw(){const cv=$('reelCanvas');if(!cv)return;const c=cv.getContext
 
 
 // ───────────── ここから sound archeology の部分 ─────────────
-// 音の取り出し口：ミキサー・ペダル・空間・ルーパーを通った後の出口（master._output）。DAWW と同じ所から取る。
+// 音の取り出し口：ミキサー・ペダル・空間・ルーパーを通った後の出口（master._monitor）。DAWW も含めて最終リミッター後から取る。
 function saTap() {
-  try { if (!ctx || !master || !master._output) return null; } catch (e) { return null; }
+  try { if (!ctx || !master || !master._monitor) return null; } catch (e) { return null; }
   if (analyser && analyser.context === ctx) return analyser;
-  analyser = ctx.createAnalyser(); analyser.fftSize = 2048; master._output.connect(analyser); return analyser;
+  analyser = ctx.createAnalyser(); analyser.fftSize = 2048; master._monitor.connect(analyser); return analyser;
 }
 const saJa = () => (document.documentElement.lang || "ja").startsWith("ja");
 const saTxt = (id) => (document.getElementById(id)?.textContent || "").trim();
@@ -9517,7 +9595,7 @@ recBtn.onclick = async () => {
       await wait(250);
     }
     saTap(); reelMo = null; reelVX = null; reelSpec = null;
-    const d = ctx.createMediaStreamDestination(); master._output.connect(d);
+    const d = ctx.createMediaStreamDestination(); master._monitor.connect(d);
     const stream = new MediaStream([...cv.captureStream(REEL_FPS).getVideoTracks(), ...d.stream.getAudioTracks()]);
     const rec = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 8000000, audioBitsPerSecond: 192000 });
     const meta = metaNow();
@@ -9557,7 +9635,7 @@ document.addEventListener("visibilitychange", () => {
 function finalize(st) {
   if (!st.finalizing) return; st.finalizing = false;
   try { st.stream.getTracks().forEach((t) => t.stop()); } catch (e) {}
-  try { master._output.disconnect(st.d); } catch (e) {}
+  try { master._monitor.disconnect(st.d); } catch (e) {}
   recBadge.hidden = true; live.hidden = false; recBtn.disabled = false; for (const b of [...destSeg.children, ...lenSeg.children]) b.disabled = false;
   try {
     const type = st.mime.split(";")[0], ext = type === "video/mp4" ? "mp4" : "webm", blob = new Blob(st.chunks, { type });
@@ -9831,7 +9909,7 @@ const $id=id=>document.getElementById(id);
 let sender=null,job=null;
 const say=t=>{const e=$id('axiomVisionStatus');if(e)e.textContent=t};
 const load=src=>new Promise((ok,ng)=>{const e=document.createElement('script');e.src=src;e.onload=ok;e.onerror=()=>ng(Error('load '+src));document.head.appendChild(e)});
-const isPlaying=()=>{try{return !!playing}catch(e){return false}};
+const isPlaying=()=>!!(playing || window.__looper?.active() || window.__daw?.active());
 const startPlay=()=>{if(!isPlaying()){const b=$id('playCurrent')||$id('playOriginal');if(b)b.click()}};
 function credits(){let sc=null;try{sc=original}catch(e){}if(!sc)return [];const it=sc.catalogue||{};
  let comp=sc.composer||'';try{if(typeof composerNames==='object'&&composerNames[it.composer||sc.composer])comp=composerNames[it.composer||sc.composer]}catch(e){}
@@ -9839,16 +9917,20 @@ function credits(){let sc=null;try{sc=original}catch(e){}if(!sc)return [];const 
   {id:2,jp:'Piano: Salamander Grand Piano',author:'Alexander Holm',license:'CC BY 3.0',group:'instrument'}];
  try{if(typeof orchKindsInUse==='function'&&orchKindsInUse().length)out.push({id:3,jp:'Instruments: VSCO-2-CE / VCSL',author:'Versilian Studios',license:'CC0',group:'instrument'})}catch(e){}
  return out}
-async function ensure(){
+function ensure(){
+ if (!job) job = connectSender().catch(error => { job = null; throw error; });
+ return job;
+}
+async function connectSender(){
  if(sender)return sender;
  // 音の出口ができるのを待つ（▶ と同時に audio() を二重に呼ぶと初期化の途中を踏むため、自分では 1 秒たっても誰も始めない時だけ呼ぶ）
- const ok=()=>{try{return !!(ctxAudio&&studio.limTrim&&liveRack)}catch(e){return false}};
+ const ok=()=>{try{return !!(ctxAudio&&studio.monitor&&liveRack)}catch(e){return false}};
  for(let i=0;i<200&&!ok();i++){let ls=null;try{ls=liveStrip}catch(e){}if(i===20&&!ls&&typeof audio==='function')audio().catch(()=>{});await new Promise(r=>setTimeout(r,50))}
  if(!ok())throw Error('audio');
  if(ctxAudio.state!=='running')await ctxAudio.resume().catch(()=>{});
  if(!window.AxiomLink)await load('axiom-link-sender.js');
  sender=await AxiomLink.AxiomLinkSender.create({ctx:ctxAudio,app:'saww-sound-archeology',visionOrigins:CFG.origins,
-  sources:[{id:0xFFFF,node:studio.limTrim,label:'master',position:'post-pedals/space, pre-output',includesReverb:true}],
+  sources:[{id:0xFFFF,node:studio.monitor,label:'master',position:'post-master/limiter',includesReverb:true}],
   // リールの音：sound archeology のリールは無料でも音つきなので、AXIOM VISION のリールにも音を許す（オーナー確認 2026-12-11）
   getGrant:ids=>AxiomLink.makeGrant({pcm:true,audioExport:true,channels:ids}),
   getMetadata:()=>{let t=null,tr=null,g=null,ti=null;try{t=tempo;tr=transform;g=masterMix.gain;ti=original&&original.title}catch(e){}return {tempo:t,transform:tr,masterGain:g,title:ti,playing:isPlaying()}}});

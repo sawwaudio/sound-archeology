@@ -11,7 +11,7 @@
    オーナー確認 2026-12-11）。
 2. 逆向き：AXIOM VISION の「SSA」ボタンから開かれた時（#axl=vision があり window.opener がある）、
    「▶ 音を流して AXIOM VISION とつなぐ」を出す。押した時だけ鳴らして、開いた窓からの接続要求に応じる。
-3. 分岐元は studio.limTrim（ペダル・空間の後、出口の直前。SAE のルーパーの録音と同じ所）。並列に分けるだけで、
+3. 分岐元は studio.monitor（全体音量・最終リミッターの後。ルーパーとDAWWの音も含む）。並列に分けるだけで、
    鳴っている音には触れない。接続先のオリジンは AXIOM VISION に固定（URL の値では変えられない）。
 4. 曲の出典（版・浄書者・ライセンス）とピアノ音源のクレジットを source.add で送る。AXIOM VISION のリールの下に焼き込まれる。
 """
@@ -49,7 +49,7 @@ const $id=id=>document.getElementById(id);
 let sender=null,job=null;
 const say=t=>{const e=$id('axiomVisionStatus');if(e)e.textContent=t};
 const load=src=>new Promise((ok,ng)=>{const e=document.createElement('script');e.src=src;e.onload=ok;e.onerror=()=>ng(Error('load '+src));document.head.appendChild(e)});
-const isPlaying=()=>{try{return !!playing}catch(e){return false}};
+const isPlaying=()=>!!(playing || window.__looper?.active() || window.__daw?.active());
 const startPlay=()=>{if(!isPlaying()){const b=$id('playCurrent')||$id('playOriginal');if(b)b.click()}};
 function credits(){let sc=null;try{sc=original}catch(e){}if(!sc)return [];const it=sc.catalogue||{};
  let comp=sc.composer||'';try{if(typeof composerNames==='object'&&composerNames[it.composer||sc.composer])comp=composerNames[it.composer||sc.composer]}catch(e){}
@@ -57,16 +57,20 @@ function credits(){let sc=null;try{sc=original}catch(e){}if(!sc)return [];const 
   {id:2,jp:'Piano: Salamander Grand Piano',author:'Alexander Holm',license:'CC BY 3.0',group:'instrument'}];
  try{if(typeof orchKindsInUse==='function'&&orchKindsInUse().length)out.push({id:3,jp:'Instruments: VSCO-2-CE / VCSL',author:'Versilian Studios',license:'CC0',group:'instrument'})}catch(e){}
  return out}
-async function ensure(){
+function ensure(){
+ if (!job) job = connectSender().catch(error => { job = null; throw error; });
+ return job;
+}
+async function connectSender(){
  if(sender)return sender;
  // 音の出口ができるのを待つ（▶ と同時に audio() を二重に呼ぶと初期化の途中を踏むため、自分では 1 秒たっても誰も始めない時だけ呼ぶ）
- const ok=()=>{try{return !!(ctxAudio&&studio.limTrim&&liveRack)}catch(e){return false}};
+ const ok=()=>{try{return !!(ctxAudio&&studio.monitor&&liveRack)}catch(e){return false}};
  for(let i=0;i<200&&!ok();i++){let ls=null;try{ls=liveStrip}catch(e){}if(i===20&&!ls&&typeof audio==='function')audio().catch(()=>{});await new Promise(r=>setTimeout(r,50))}
  if(!ok())throw Error('audio');
  if(ctxAudio.state!=='running')await ctxAudio.resume().catch(()=>{});
  if(!window.AxiomLink)await load('axiom-link-sender.js');
  sender=await AxiomLink.AxiomLinkSender.create({ctx:ctxAudio,app:'saww-sound-archeology',visionOrigins:CFG.origins,
-  sources:[{id:0xFFFF,node:studio.limTrim,label:'master',position:'post-pedals/space, pre-output',includesReverb:true}],
+  sources:[{id:0xFFFF,node:studio.monitor,label:'master',position:'post-master/limiter',includesReverb:true}],
   // リールの音：sound archeology のリールは無料でも音つきなので、AXIOM VISION のリールにも音を許す（オーナー確認 2026-12-11）
   getGrant:ids=>AxiomLink.makeGrant({pcm:true,audioExport:true,channels:ids}),
   getMetadata:()=>{let t=null,tr=null,g=null,ti=null;try{t=tempo;tr=transform;g=masterMix.gain;ti=original&&original.title}catch(e){}return {tempo:t,transform:tr,masterGain:g,title:ti,playing:isPlaying()}}});

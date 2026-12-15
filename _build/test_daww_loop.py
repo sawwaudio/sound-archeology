@@ -26,20 +26,24 @@ def test_daww_loop():
             d.state().clips[0].len=.2273;
             d.state().clips[1].len=.4137;
             d.select([d.state().clips[0].id]);
-            window.starts=0;
+            window.starts=[];
             const start=AudioBufferSourceNode.prototype.start;
             AudioBufferSourceNode.prototype.start=function(...args) {
-              if(Math.abs(args[2]-.2273)<1e-5) window.starts++;
+              if(Math.abs(args[2]-.2273)<1e-5) window.starts.push(args[0]);
               return start.apply(this,args)
             };
         }""")
+        original_layout = run("__daw.state().clips.map(c=>[c.start,c.len,c.off,c.tr])")
         loop = page.locator("#dawLoopSelection")
         assert loop.inner_text() == "⟲ 選択をループ"
         assert loop.bounding_box()["height"] >= 44
         assert page.locator("#dawMultiPick").bounding_box()["height"] >= 44
         loop.tap()
         assert run("__daw.active()")
-        page.wait_for_function("window.starts >= 5", timeout=5000)
+        page.wait_for_function("window.starts.length >= 5", timeout=6000)
+        starts = run("window.starts.slice(0,5)")
+        for lap, start in enumerate(starts):
+            assert isclose(start - starts[0], lap * .2273, abs_tol=1e-6), starts
         assert 1 <= run("__daw.pos()") < 1 + .2273 / .6
         assert page.locator("#dawLoopRange").inner_text() == "⟲ 0:00.60 – 0:00.83"
         assert run("__daw.state().clips.every(c=>!c.loop)")
@@ -53,17 +57,22 @@ def test_daww_loop():
         loop.tap()
         selected = run("__daw.state().loop")
         assert selected["on"] and selected["a"] == 1 and isclose(selected["b"], 3 + .4137 / .6)
-        assert run("__daw.state().clips.map(c=>c.start)") == [1, 3]
+        def check_layout():
+            assert run("__daw.state().clips.map(c=>[c.start,c.len,c.off,c.tr])") == original_layout
+        check_layout()
         run("__daw.stop()")
         page.tap("#dawUndo")
         assert not run("__daw.state().loop.on")
+        check_layout()
         page.tap("#dawCanvas", position={"x": 42, "y": 57})
         page.tap("#dawRedo", timeout=3000)
         assert run("__daw.state().loop") == selected
+        check_layout()
         run("__daw.save()")
         page.reload()
         run("__daw.open()")
         assert run("__daw.state().loop") == selected
+        check_layout()
         run("__i18n.set('en')")
         page.set_viewport_size({"width": 1280, "height": 850})
         page.wait_for_function("document.getElementById('dawCanvas').clientWidth>500")

@@ -37,6 +37,10 @@ def test_shelf():
         tap(quartet)
         p.wait_for_function("document.querySelector('#shelfStatus').textContent.includes('再生できません')")
         assert not p.evaluate("playing") and history() == [37]
+        assert "皇帝" in p.locator("#shelfStatus b").inner_text()
+        p.evaluate("__i18n.set('en')")
+        assert p.locator("#shelfRetry").inner_text() == "Retry"
+        p.evaluate("__i18n.set('ja')")
 
         # Interleave the selection of a second work with a delayed score fetch.
         p.evaluate("""() => {
@@ -71,6 +75,39 @@ def test_shelf():
         for lang in ("ja", "en", "es", "pt", "de", "fr", "ko", "zh"):
             p.evaluate("lang => __i18n.set(lang)", lang)
             assert not p.evaluate("document.documentElement.scrollWidth > innerWidth")
+        # A failed fetch offers a direct retry of the same edition.
+        p.reload()
+        p.route("**/scores/**", lambda route: route.abort(), times=1)
+        tap(quartet)
+        p.wait_for_selector("#shelfRetry")
+        assert not history()
+        tap("#shelfRetry")
+        p.wait_for_function("playing && original.catalogue.id === 204281562")
+        assert history() == [204281562] and not p.locator("#shelfRetry").count()
+        tap("#dockStop")
+
+        # Put 12 different real performances after a favorite. The 13th
+        # leaves history only. Changing language does not select another song.
+        tap('.shelf-card[data-id="37"]')
+        p.wait_for_function("playing && original.catalogue.id === 37")
+        tap("#favoriteWork")
+        tap("#dockStop")
+        ids = p.evaluate("searchableEditions.filter(e=>e.score && e.id!==37).slice(0,12).map(e=>e.id)")
+        assert len(ids) == 12
+        for key in ids:
+            p.evaluate("id=>playLibraryPiece(searchableEditions.find(e=>e.id===id))", key)
+            p.wait_for_function("id=>playing && original.catalogue.id===id", arg=key)
+            p.evaluate("stop()")
+        assert history() == ids[::-1]
+        for locale in ("en", "fr", "ja"):
+            p.evaluate("lang=>__i18n.set(lang)", locale)
+            assert p.evaluate("original.catalogue.id") == ids[-1]
+        p.reload()
+        tap("#savedShelf")
+        tap('.shelf-card[data-id="37"]')
+        p.wait_for_function("playing && original.catalogue.id === 37")
+        assert history() == [37] + ids[:0:-1]
+        tap("#dockStop")
         tap("#axlPreviewBtn")
         assert p.evaluate("""() => document.querySelector('#axlPreview').getBoundingClientRect().bottom
                                   < document.querySelector('nav.dock').getBoundingClientRect().top""")
