@@ -40,7 +40,7 @@ header .btn{min-height:40px;padding:0 18px;font-size:.9rem;white-space:nowrap;ma
 .phone video{width:100%;height:100%;object-fit:cover;display:block}
 .stats{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;padding:28px 0 72px}
 .stat{background:var(--card);border-radius:20px;padding:22px 18px}.stat b{display:block;font:800 2.2rem/1 var(--disp);font-stretch:112%}.stat span{color:var(--ink2);font-size:.92rem}
-section{padding:72px 0;border-top:1px solid #ffffff0d}
+section{scroll-margin-top:64px;padding:72px 0;border-top:1px solid #ffffff0d}
 h2{margin:0 0 14px;font:700 clamp(1.7rem,3.4vw,2.5rem)/1.3 var(--font)}
 .sec-lead{color:var(--ink2);max-width:720px;margin:0 0 30px}
 .split{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:40px;align-items:start}
@@ -59,7 +59,6 @@ ul.check{list-style:none;padding:0;margin:18px 0 0;display:grid;gap:10px}ul.chec
 .plan{background:var(--card);border-radius:24px;padding:28px;display:flex;flex-direction:column;gap:6px}.plan.top{box-shadow:0 0 0 2px var(--mel)}
 .plan h3{margin:0;font:800 1rem/1 var(--disp);letter-spacing:.06em}.plan .price{font:800 2.4rem/1.1 var(--disp);margin:8px 0}.plan .price small{font:500 .95rem var(--font);color:var(--ink2)}
 .plan ul{list-style:none;padding:0;margin:8px 0 18px;display:grid;gap:8px;color:var(--ink2);font-size:.95rem}.plan .btn{margin-top:auto}
-.soon{display:inline-block;margin-left:8px;padding:1px 9px;border-radius:999px;background:var(--raised);color:var(--bass);font:700 .75rem/1.6 var(--font);vertical-align:middle}
 .badge{align-self:flex-start;background:var(--mel);color:#191640;font-size:.78rem;font-weight:700;border-radius:999px;padding:2px 10px}
 .where{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}.where div{background:var(--card);border-radius:20px;padding:22px}.where b{display:block}.where span{color:var(--ink3);font-size:.9rem}
 details{background:var(--card);border-radius:18px;padding:18px 22px}details+details{margin-top:10px}summary{cursor:pointer;font-weight:700}details p{color:var(--ink2);margin:10px 0 0}
@@ -70,6 +69,20 @@ footer{border-top:1px solid #ffffff10;padding:56px 0 40px;color:var(--ink3);font
 @media (max-width:420px){header .btn{padding:0 14px;font-size:.85rem}.brand{font-size:.95rem}}
 @media (max-width:860px){.hero,.split{grid-template-columns:1fr}.stats{grid-template-columns:repeat(2,minmax(0,1fr))}.cards,.reels,.plans,.where{grid-template-columns:1fr}.cols{grid-template-columns:repeat(2,minmax(0,1fr))}nav{display:none}.hero{padding-top:48px}}
 @media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+
+.library{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,.85fr);gap:44px;align-items:center}
+.library h2{text-wrap:balance;overflow-wrap:anywhere}
+.library h3{margin:28px 0 6px;display:flex;align-items:center;gap:10px;font-size:1.12rem;line-height:1.5}
+.library h3 svg{width:22px;height:22px;flex:none}
+.library p{margin:0;color:var(--ink2)}
+.library .btn{margin-top:28px}
+.library figure{margin:0;width:min(100%,308px);justify-self:center}
+.library video,.library img{display:block;width:100%;height:auto;border-radius:22px;outline:1px solid var(--line);background:var(--body)}
+.library video{aspect-ratio:215/432;object-fit:contain}
+.library video:focus-visible{outline:3px solid var(--acc);outline-offset:4px}
+.library figcaption{text-align:center;color:var(--ink2);font-size:.85rem;margin-top:12px}
+#where .auto{margin-bottom:22px}
+@media (max-width:760px){.library{grid-template-columns:1fr;gap:28px}.library figure{width:min(100%,288px)}}
 
 .eyebrow{margin:0 0 14px;color:var(--acc);font:800 clamp(1rem,1.6vw,1.15rem)/1.3 var(--disp);font-stretch:112%;letter-spacing:.06em}
 .eyebrow:lang(ja){font-family:var(--font);letter-spacing:.18em}
@@ -121,10 +134,21 @@ footer{border-top:1px solid #ffffff10;padding:56px 0 40px;color:var(--ink3);font
 <div class="stat"><b>3</b><span>voix, chacune avec son instrument et ses effets</span></div>
 <div class="stat"><b>6ch</b><span>looper</span></div>
 </div>
-<div class="auto" role="note"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg></div><div><small>Mises à jour automatiques</small><b>L’app s’améliore toute seule, en continu.</b><p>Nous améliorons sound archeology presque chaque jour. Les nouvelles versions arrivent automatiquement à la prochaine ouverture — rien à mettre à jour ni à réinstaller.</p></div></div>
 </div>
 
-<section id="features"><div class="wrap split">
+<section id="features"><div class="wrap library">
+<div>
+<h2>Retrouvez vos morceaux préférés.</h2>
+<h3><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="var(--mel)" d="M12 21 3.7 12.7C-1.9 6.8 6.3-.6 12 5.6 17.7-.6 25.9 6.8 20.3 12.7Z"/></svg>Ajouter aux favoris</h3>
+<p>Écoutez la Gymnopédie nº 1 de Satie et touchez le cœur à côté du titre. La prochaine fois, lancez le morceau depuis « Favoris ».</p>
+<h3><svg viewBox="0 0 24 24" fill="none" stroke="var(--acc)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 2"/></svg>Consulter les écoutes récentes</h3>
+<p>Le titre vous échappe ? L’onglet « Récents » rassemble les 12 derniers morceaux joués dans ce navigateur.</p>
+<a class="btn sec" href="../?lang=fr">Choisir un morceau <span aria-hidden="true">→</span></a>
+</div>
+<figure><img src="../media/library-fr.jpg" alt="La liste des favoris pendant la lecture de la Gymnopédie nº 1 de Satie" width="780" height="1700" loading="lazy" decoding="async"></figure>
+</div></section>
+
+<section><div class="wrap split">
 <div><h2>Chaque son a une origine.</h2>
 <p class="sec-lead">Uniquement des éditions du domaine public ou sous licence libre. Chaque œuvre indique son édition, son graveur et sa licence, et les crédits sont ajoutés automatiquement à l’audio et aux vidéos exportés.</p>
 <ul class="check"><li>Éditions de Mutopia Project, OpenScore et autres, consignées une à une</li><li>Vrais instruments enregistrés (VSCO-2-CE / VCSL, Salamander Grand Piano)</li><li>Les exports portent les crédits des partitions et instruments</li></ul></div>
@@ -144,7 +168,7 @@ footer{border-top:1px solid #ffffff10;padding:56px 0 40px;color:var(--ink3);font
 <div class="cards">
 <div class="card"><i style="background:var(--mel)"></i><h3>Changer seulement la mélodie ou l’accompagnement</h3><p>Comparez le même passage : original, accompagnement varié, mélodie variée. Les notes changées s’illuminent.</p></div>
 <div class="card"><i style="background:var(--acc)"></i><h3>100 effets</h3><p>Jusqu’à 8 sur le mix et sur chaque partie : mélodie, accompagnement, basse et pad. Réverb, delay, bande, granulaire, etc.</p></div>
-<div class="card"><i style="background:var(--bass)"></i><h3>Mixeur et looper</h3><p>Un mixeur par voix, un looper 6 canaux, des pads d’accords et un clavier MIDI. Un DAWW à pistes arrive bientôt.</p></div>
+<div class="card"><i style="background:var(--bass)"></i><h3>Mixeur et looper</h3><p>Un mixeur par voix, un looper 6 canaux, des pads d’accords et un clavier MIDI.</p></div>
 </div></div></section>
 
 <section id="videos"><div class="wrap">
@@ -169,12 +193,11 @@ footer{border-top:1px solid #ffffff10;padding:56px 0 40px;color:var(--ink3);font
 </div></div></section>
 
 <section id="next"><div class="wrap">
-<h2>Bientôt dans l’app.</h2>
-<p class="sec-lead">Bientôt, vous pourrez partager vos créations directement depuis sound archeology.</p>
+<h2>Faites de votre interprétation une vidéo ou une piste.</h2>
 <div class="cards">
-<div class="card"><i style="background:var(--mel)"></i><h3>Créer et partager des reels<span class="soon">Bientôt</span></h3><p>Créez un reel vertical avec vos instruments et partagez-le depuis l’app.</p></div>
-<div class="card"><i style="background:var(--acc)"></i><h3>Axiom Vision<span class="soon">Bientôt</span></h3><p>Axiom Vision de saww audio ecosystem, aussi dans sound archeology.</p></div>
-<div class="card"><i style="background:var(--bass)"></i><h3>DAWW<span class="soon">Bientôt</span></h3><p>Placez ce que vous jouez sur des pistes pour votre propre musique. Inclus dans l’offre PRO.</p></div>
+<div class="card"><i style="background:var(--mel)"></i><h3>Créer et partager des reels</h3><p>Créez un reel vertical avec vos instruments et partagez-le depuis l’app.</p></div>
+<div class="card"><i style="background:var(--acc)"></i><h3>AXIOM VISION</h3><p>Touchez l’icône en forme d’onde en haut de l’écran pour voir les images réagir à votre musique.</p></div>
+<div class="card"><i style="background:var(--bass)"></i><h3>DAWW</h3><p>Placez ce que vous jouez sur des pistes pour votre propre musique. Inclus dans l’offre PRO.</p></div>
 </div></div></section>
 
 <section id="pricing"><div class="wrap">
@@ -189,6 +212,7 @@ footer{border-top:1px solid #ffffff10;padding:56px 0 40px;color:var(--ink3);font
 <section id="where"><div class="wrap">
 <h2>Jouez partout.</h2>
 <p class="sec-lead">Directement dans le navigateur, sans installation. Ajoutez-la à l’écran d’accueil pour l’ouvrir comme une app ; une fois ouverte, elle marche même hors connexion.</p>
+<div class="auto" role="note"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg></div><div><small>Mises à jour automatiques</small><b>L’app s’améliore toute seule, en continu.</b><p>Nous améliorons sound archeology presque chaque jour. Les nouvelles versions arrivent automatiquement à la prochaine ouverture — rien à mettre à jour ni à réinstaller.</p></div></div>
 <div class="where"><div><b>Navigateur</b><span>Chrome, Edge, Safari, Firefox · sans installation</span></div><div><b>iPhone・iPad</b><span>Ouvrir dans Safari puis « Sur l’écran d’accueil »</span></div><div><b>Android</b><span>« Installer l’application » dans Chrome</span></div></div>
 </div></section>
 
