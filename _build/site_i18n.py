@@ -108,7 +108,19 @@ def html_lang(lang):
     return HTML_LANG.get(lang, lang)
 
 
-def head_common(lang, page, title, desc, og_desc, og_image):
+def head_common(lang, page, title, desc, og_desc):
+    # Keep the complete mark in both square share sheets and wide link cards.
+    image = BASE + "share-note.png"
+    alt = {
+        "ja": "sound archeologyの音符ロゴ",
+        "en": "sound archeology musical note logo",
+        "es": "Logotipo de sound archeology con una nota musical",
+        "pt": "Logotipo do sound archeology com uma nota musical",
+        "de": "Notenlogo von sound archeology",
+        "fr": "Logo de sound archeology en forme de note de musique",
+        "ko": "sound archeology의 음표 로고",
+        "zh": "sound archeology 音符标志",
+    }[lang]
     p = prefix(lang)
     alts = "".join(f'<link rel="alternate" hreflang="{html_lang(l)}" href="{page_url(l, page)}">' for l in LANGS)
     alts += f'<link rel="alternate" hreflang="x-default" href="{page_url("ja", page)}">'
@@ -120,8 +132,9 @@ def head_common(lang, page, title, desc, og_desc, og_image):
             f'<meta property="og:type" content="website"><meta property="og:site_name" content="sound archeology">\n'
             f'<meta property="og:title" content="{a(title)}"><meta property="og:description" content="{a(desc)}">\n'
             f'<meta property="og:url" content="{page_url(lang, page)}">\n'
-            f'<meta property="og:image" content="{BASE}{og_image}"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">'
-            f'<meta property="og:image:alt" content="sound archeology — Play with sound wisdom / 音の叡智で遊ぶ">\n'
+            f'<meta property="og:image" content="{image}"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">'
+            f'<meta property="og:image:alt" content="{a(alt)}">\n'
+            f'<meta name="twitter:image" content="{image}"><meta name="twitter:image:alt" content="{a(alt)}">\n'
             f'<meta property="og:locale" content="{OG_LOCALE.get(lang, lang)}"><meta name="twitter:card" content="summary_large_image">\n')
 
 
@@ -175,7 +188,7 @@ def home(lang):
     return f"""<!doctype html>
 <html lang="{html_lang(lang)}">
 <head>
-{head_common(lang, "home.html", t["title"], t["desc"], t["og_desc"], "og.jpg")}<meta name="theme-color" content="#131034">
+{head_common(lang, "home.html", t["title"], t["desc"], t["og_desc"])}<meta name="theme-color" content="#131034">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@112,500;112,700;125,800&family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap" rel="stylesheet">
 <style>
@@ -326,7 +339,7 @@ def links(lang):
     return f"""<!doctype html>
 <html lang="{html_lang(lang)}">
 <head>
-{head_common(lang, "links.html", t["l_title"], t["l_desc"], t["og_desc"], "og.jpg")}<meta name="theme-color" content="#191640">
+{head_common(lang, "links.html", t["l_title"], t["l_desc"], t["og_desc"])}<meta name="theme-color" content="#191640">
 <style>
 {css}</style>
 </head>
