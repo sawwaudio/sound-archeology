@@ -125,7 +125,7 @@ def head_common(lang, page, title, desc, og_desc):
     alts = "".join(f'<link rel="alternate" hreflang="{html_lang(l)}" href="{page_url(l, page)}">' for l in LANGS)
     alts += f'<link rel="alternate" hreflang="x-default" href="{page_url("ja", page)}">'
     return (f'<meta charset="utf-8">\n<meta name="viewport" content="width=device-width, initial-scale=1">\n'
-            f'<title>{e(title)}</title>\n<meta name="description" content="{a(desc)}">\n'
+            f'<title>SSA</title><meta name="apple-mobile-web-app-title" content="SSA"><meta name="application-name" content="SSA">\n<meta name="description" content="{a(desc)}">\n'
             f'<link rel="canonical" href="{page_url(lang, page)}">\n{alts}\n'
             f'<link rel="icon" href="{p}logo.svg"><link rel="apple-touch-icon" href="{p}apple-touch-icon.png">'
             f'<link rel="manifest" href="{p}manifest.webmanifest">\n'
