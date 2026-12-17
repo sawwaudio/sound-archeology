@@ -7,7 +7,7 @@
     <meta name="theme-color" content="#191640" />
     <link rel="manifest" href="manifest.webmanifest" />
     <link rel="apple-touch-icon" href="apple-touch-icon.png" />
-    <title>sound archeology — Play with sound wisdom</title>
+    <title>SSA</title><meta name="apple-mobile-web-app-title" content="SSA"><meta name="application-name" content="SSA">
 <meta name="description" content="音の叡智で遊ぶ。著作権の切れた名曲 288 曲を、実際に録音された楽器の音で鳴らし、変えて、重ねて、リール・ショート動画にできる楽器アプリ。登録なし・ブラウザーですぐ。">
     <link rel="canonical" href="https://sawwaudio.github.io/sound-archeology/" />
     <meta property="og:type" content="website" /><meta property="og:site_name" content="sound archeology" />
@@ -766,6 +766,29 @@ html.dawOpen{overflow:hidden}
  .daw .dawSelection .dawBtn{flex:1}
 }
 </style>
+<script>
+ // Keep a saved editor linked to its host and project library.
+ const editorBookmark = (() => {
+   const host = document.title;
+   const tags = [...document.head.querySelectorAll('link[rel="icon"],link[rel="apple-touch-icon"],link[rel="manifest"],meta[name="apple-mobile-web-app-title"],meta[name="application-name"]')];
+   const original = tags.map(tag => tag.getAttribute(tag.name ? 'content' : 'href'));
+   const files = {'apple-touch-icon':'assets/daww/apple-touch-icon.png',manifest:'daww.webmanifest'};
+   function update(editing) {
+     document.title = editing ? 'DAWW' : host;
+     tags.forEach((tag,i) => {
+       const value = tag.name ? 'DAWW' : files[tag.rel] || (tag.type === 'image/png' ? 'assets/daww/icon-192.png' : 'assets/daww/favicon.svg');
+       tag.setAttribute(tag.name ? 'content' : 'href', editing ? value : original[i]);
+     });
+     const url = new URL(location.href);
+     if (editing === (url.searchParams.get('open') === 'daw')) return;
+     if (editing) url.searchParams.set('open','daw');
+     else url.searchParams.delete('open');
+     try { history.replaceState(history.state,'',url); } catch {}
+   }
+   if (new URLSearchParams(location.search).get('open') === 'daw') update(true);
+   return update;
+ })();
+</script>
 </head>
   <body>
     <header class="appbar">
@@ -1236,7 +1259,7 @@ const brand = Object.freeze({
   repositorySlug: "sound-archeology",
   version: "0.25",
 });
-document.title = brand.archive;
+
 document.querySelector("#brandName").textContent = brand.archive;
 document.querySelector("#brandCredit").textContent = brand.archive + " / " + brand.engine;
 
@@ -8677,14 +8700,18 @@ function keys(e){if(e.target.closest('input,select,textarea')&&e.key!=='Escape')
 // ───────── 開く・閉じる ─────────
 let lastFocus=null;
 async function openDaw(){if(typeof audio==='function')await audio();build();if(!P.loaded){try{const last=localStorage.getItem('sa.daw.last');const x=last&&await idb('projects','get',last);if(x)P=Object.assign(blank(),x)}catch(e){}P.loaded=true}
- lastFocus=document.activeElement;open=true;root.hidden=false;document.documentElement.classList.add('dawOpen');await refreshMine();renderAll();for(const c of P.clips)loadSrc(c.src).catch(()=>{});setTimeout(()=>$('dawPlay').focus(),30)}
-function close(){if(!root)return;stop();save();open=false;root.hidden=true;document.documentElement.classList.remove('dawOpen');if(lastFocus&&lastFocus.focus)lastFocus.focus()}
+ lastFocus=document.activeElement;open=true;root.hidden=false;document.documentElement.classList.add('dawOpen');editorBookmark(true);await refreshMine();renderAll();for(const c of P.clips)loadSrc(c.src).catch(()=>{});setTimeout(()=>$('dawPlay').focus(),30)}
+function close(){if(!root)return;stop();save();open=false;root.hidden=true;document.documentElement.classList.remove('dawOpen');editorBookmark(false);if(lastFocus&&lastFocus.focus)lastFocus.focus()}
 document.addEventListener('saww:lang',()=>{if(root&&open)renderAll()});
 // 入口：スタジオの欄に「DAWW」を置く
 function launcher(){const st=$('rack');if(!st||$('dawLauncher'))return;const card=E('section',{class:'dawLauncher',id:'dawLauncher'},
  E('div',{class:'dawLTxt'},E('strong',{text:'DAWW — 並べて、重ねて、曲にする'}),E('p',{class:'micro',text:'楽譜の一節（聴き比べの A・B・C、旋律だけ、伴奏だけ、曲の冒頭）・ピアノの単音・ルーパー・いま鳴っている音を録ったものを、トラックに並べて編集し、WAV で書き出します。'})),
  E('button',{type:'button',class:'dawOpenBtn',id:'dawOpen',text:'DAWW を開く',onclick:openDaw}));const lead=st.querySelector('.groupLead');($('orch')||lead||st.firstElementChild).after(card)}
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',launcher);else launcher();
+ // SSA audio initialization needs a user gesture on iOS.
+ if(new URLSearchParams(location.search).get('open')==='daw'){
+   window.addEventListener('load',()=>document.getElementById('dawOpen')?.scrollIntoView({block:'center'}),{once:true});
+ }
 window.__daw={open:openDaw,close,active:()=>!!run||!!rec||!!pre,state:()=>P,play:()=>start(),stop,record:recStart,recStop,add:async(s,trIndex,beat)=>{const src=await resolveSrc(s);const b=await loadSrc(src);touch();const c={id:newId(),tr:P.tracks[trIndex||0].id,start:beat||0,src,off:0,len:b.duration,gain:1,fi:.01,fo:.03,loop:false,rev:false,st:0};P.clips.push(c);after();return c.id},
  select:ids=>{sel=new Set(ids);renderInspector();draw()},split,dup,del,undo,redo,exportMix,pos:posB,save,_tick:()=>tick(),zoom:zoomBy,keys};
 })();
